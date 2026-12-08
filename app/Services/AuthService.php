@@ -39,6 +39,13 @@ final class AuthService
                 'password_confirmation' => 'does_not_match',
             ]);
         }
+        // PASSWORD_DEFAULT currently uses bcrypt, whose input is limited to 72 bytes.
+        // Reject longer byte sequences instead of silently accepting a truncated password.
+        if (strlen($password) > 72) {
+            throw new HttpException(422, 'validation_error', 'رمز عبور بیش از حد طولانی است.', [
+                'password' => 'too_long',
+            ]);
+        }
 
         $role = $input['role'] ?? null;
         if (!in_array($role, ['editor', 'employer'], true)) {
@@ -276,6 +283,7 @@ final class AuthService
             ->execute(['attempt_key' => $attemptKey]);
 
         session_regenerate_id(true);
+        unset($_SESSION['_csrf_token']);
         $_SESSION['user_id'] = (int) $user['id'];
 
         $this->database->prepare('UPDATE users SET last_login_at = UTC_TIMESTAMP() WHERE id = :id')
