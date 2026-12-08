@@ -47,7 +47,11 @@ final class AuthService
             ]);
         }
 
-        $email = isset($input['email']) ? trim((string) $input['email']) : '';
+        $emailValue = $input['email'] ?? null;
+        if ($emailValue !== null && !is_string($emailValue)) {
+            throw new HttpException(422, 'validation_error', 'ایمیل معتبر نیست.', ['email' => 'invalid_type']);
+        }
+        $email = is_string($emailValue) ? trim($emailValue) : '';
         if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
             throw new HttpException(422, 'validation_error', 'ایمیل معتبر نیست.', [
                 'email' => 'invalid_email',
@@ -55,7 +59,11 @@ final class AuthService
         }
         $email = $email === '' ? null : strtolower($email);
 
-        $phone = isset($input['phone']) ? trim((string) $input['phone']) : '';
+        $phoneValue = $input['phone'] ?? null;
+        if ($phoneValue !== null && !is_string($phoneValue)) {
+            throw new HttpException(422, 'validation_error', 'شماره تماس معتبر نیست.', ['phone' => 'invalid_type']);
+        }
+        $phone = is_string($phoneValue) ? trim($phoneValue) : '';
         $phone = $phone === '' ? null : $phone;
         if ($phone !== null && mb_strlen($phone) > 32) {
             throw new HttpException(422, 'validation_error', 'شماره تماس بیش از حد طولانی است.', [
@@ -64,16 +72,36 @@ final class AuthService
         }
 
         $professionIds = $role === 'editor' ? $this->professionIds($input['professions'] ?? []) : [];
-        $city = isset($input['city']) ? trim((string) $input['city']) : null;
+        $cityValue = $input['city'] ?? null;
+        if ($cityValue !== null && !is_string($cityValue)) {
+            throw new HttpException(422, 'validation_error', 'شهر معتبر نیست.', ['city' => 'invalid_type']);
+        }
+        $city = is_string($cityValue) ? trim($cityValue) : null;
+
+        $employerFullName = null;
+        $employerContactChannel = null;
+        $employerContactValue = null;
+        $employerDescription = null;
 
         if ($role === 'employer') {
-            $this->requiredString($input, 'full_name', 2, 120);
-            $this->requiredString($input, 'city', 2, 100);
-            $this->requiredString($input, 'contact_value', 3, 190);
-            if (!in_array($input['contact_channel'] ?? null, self::CONTACT_CHANNELS, true)) {
+            $employerFullName = $this->requiredString($input, 'full_name', 2, 120);
+            $city = $this->requiredString($input, 'city', 2, 100);
+            $employerContactValue = $this->requiredString($input, 'contact_value', 3, 190);
+            $channelValue = $input['contact_channel'] ?? null;
+            if (!is_string($channelValue) || !in_array($channelValue, self::CONTACT_CHANNELS, true)) {
                 throw new HttpException(422, 'validation_error', 'روش ارتباطی معتبر نیست.', [
                     'contact_channel' => 'invalid_choice',
                 ]);
+            }
+            $employerContactChannel = $channelValue;
+
+            $descriptionValue = $input['description'] ?? null;
+            if ($descriptionValue !== null && !is_string($descriptionValue)) {
+                throw new HttpException(422, 'validation_error', 'توضیحات معتبر نیست.', ['description' => 'invalid_type']);
+            }
+            $employerDescription = is_string($descriptionValue) ? trim($descriptionValue) : null;
+            if ($employerDescription !== null && mb_strlen($employerDescription) > 4000) {
+                throw new HttpException(422, 'validation_error', 'توضیحات بیش از حد طولانی است.', ['description' => 'too_long']);
             }
         }
 
@@ -116,11 +144,6 @@ final class AuthService
                     }
                 }
             } else {
-                $fullName = trim((string) $input['full_name']);
-                $contactChannel = (string) $input['contact_channel'];
-                $contactValue = trim((string) $input['contact_value']);
-                $description = isset($input['description']) ? trim((string) $input['description']) : null;
-
                 $profile = $this->database->prepare(
                     'INSERT INTO employer_profiles (user_id, city, contact_channel, contact_value)
                      VALUES (:user_id, :city, :contact_channel, :contact_value)'
@@ -128,8 +151,8 @@ final class AuthService
                 $profile->execute([
                     'user_id' => $userId,
                     'city' => $city,
-                    'contact_channel' => $contactChannel,
-                    'contact_value' => $contactValue,
+                    'contact_channel' => $employerContactChannel,
+                    'contact_value' => $employerContactValue,
                 ]);
 
                 $application = $this->database->prepare(
@@ -139,11 +162,11 @@ final class AuthService
                 );
                 $application->execute([
                     'user_id' => $userId,
-                    'full_name' => $fullName,
+                    'full_name' => $employerFullName,
                     'city' => $city,
-                    'contact_channel' => $contactChannel,
-                    'contact_value' => $contactValue,
-                    'description' => $description,
+                    'contact_channel' => $employerContactChannel,
+                    'contact_value' => $employerContactValue,
+                    'description' => $employerDescription,
                 ]);
             }
 
@@ -181,8 +204,10 @@ final class AuthService
      */
     public function login(array $input, string $remoteAddress): array
     {
-        $identifier = trim((string) ($input['identifier'] ?? ''));
-        $password = (string) ($input['password'] ?? '');
+        $identifierValue = $input['identifier'] ?? null;
+        $passwordValue = $input['password'] ?? null;
+        $identifier = is_string($identifierValue) ? trim($identifierValue) : '';
+        $password = is_string($passwordValue) ? $passwordValue : '';
 
         if ($identifier === '' || $password === '' || mb_strlen($identifier) > 190) {
             throw new HttpException(422, 'validation_error', 'نام کاربری و رمز عبور الزامی است.');
