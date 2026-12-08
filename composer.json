@@ -18,7 +18,7 @@
     }
   },
   "scripts": {
-    "lint": "find app public routes tests -type f -name '*.php' -print0 | xargs -0 -n1 php -l",
+    "lint": "find app public routes tests bin -type f -name '*.php' -print0 | xargs -0 -n1 php -l",
     "test": "php tests/smoke.php",
     "test:integration": "php tests/integration.php"
   },
