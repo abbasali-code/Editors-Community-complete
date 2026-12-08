@@ -46,7 +46,7 @@ jobs:
       - name: Verify database tables
         run: |
           TABLE_COUNT=$(mysql --host=127.0.0.1 --port=3306 --user=root --password=root --batch --skip-column-names editors_community -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'editors_community'")
-          test "$TABLE_COUNT" -eq 28
+          test "$TABLE_COUNT" -eq 29
           echo "Imported $TABLE_COUNT tables successfully."
 
       - name: Run smoke tests
