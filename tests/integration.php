@@ -17,6 +17,8 @@ use App\Services\OrderService;
 use App\Services\NotificationService;
 use App\Services\PaymentService;
 use App\Services\ProjectService;
+use App\Services\MediaService;
+use App\Storage\LocalPrivateStorage;
 use App\Support\Decimal;
 
 Env::load(dirname(__DIR__) . '/.env');
@@ -291,36 +293,69 @@ $notificationQuery = $database->prepare(
 $notificationQuery->execute(['project_id' => $project['project_id']]);
 $assert((int) $notificationQuery->fetchColumn() >= 1, 'Editor must receive a project assignment notification.');
 
-// Chat is available only to actual conversation participants.
-$chat = new ChatService($database);
-$sentMessage = $chat->sendText($employer['id'], $conversationId, 'Integration test message.');
-$assert($sentMessage['id'] > 0, 'Conversation participant must be able to send a message.');
-$editorMessages = $chat->messages($editorOne['id'], $conversationId);
-$assert(count($editorMessages) === 1, 'Other conversation participant must be able to read the message.');
-$expectHttp(
-    static fn () => $chat->messages($unrelatedEditor['id'], $conversationId),
-    403,
-    'Non-participants must not read conversation messages.'
-);
-$chat->markRead($editorOne['id'], $conversationId);
+// Prepare an isolated private filesystem for real download authorization tests.
+$testStorageRoot = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'ec-private-media-' . $unique;
+$storage = new LocalPrivateStorage($testStorageRoot);
+$mediaService = new MediaService($database, [
+    'private_path' => $testStorageRoot,
+    'max_upload_bytes' => 10485760,
+]);
 
-// Create private media records for delivery and payment receipt integration tests.
-$createPrivateMedia = static function (int $ownerId, string $suffix) use ($database, $unique): int {
+$createPrivateMedia = static function (int $ownerId, string $suffix) use ($database, $storage): int {
+    $datePath = gmdate('Y/m/d');
+    $objectKey = $datePath . '/' . bin2hex(random_bytes(24)) . '.pdf';
+    $directory = dirname($storage->pathForKey($objectKey));
+
+    if (!is_dir($directory) && !mkdir($directory, 0750, true) && !is_dir($directory)) {
+        throw new RuntimeException('Unable to create integration-test storage directory.');
+    }
+
+    $path = $storage->pathForKey($objectKey);
+    $pdfContent = "%PDF-1.4\n% Integration test private file\n%%EOF\n";
+    if (file_put_contents($path, $pdfContent) === false) {
+        throw new RuntimeException('Unable to create integration-test private file.');
+    }
+
     $statement = $database->prepare(
         'INSERT INTO media_files
          (owner_id, storage_disk, object_key, original_name, mime_type, extension,
           size_bytes, visibility, scan_status)
          VALUES (:owner_id, \'local_private\', :object_key, :original_name,
-                 \'application/pdf\', \'pdf\', 256, \'private\', \'not_required\')'
+                 \'application/pdf\', \'pdf\', :size_bytes, \'private\', \'not_required\')'
     );
     $statement->execute([
         'owner_id' => $ownerId,
-        'object_key' => 'integration/' . $unique . '/' . $suffix . '.pdf',
+        'object_key' => $objectKey,
         'original_name' => $suffix . '.pdf',
+        'size_bytes' => strlen($pdfContent),
     ]);
 
     return (int) $database->lastInsertId();
 };
+
+$chat = new ChatService($database);
+$chatAttachmentId = $createPrivateMedia($employer['id'], 'chat-attachment');
+$sentMessage = $chat->sendText($employer['id'], $conversationId, 'Integration test message.');
+$sentAttachmentMessage = $chat->sendText($employer['id'], $conversationId, '', [$chatAttachmentId]);
+$assert($sentMessage['id'] > 0, 'Conversation participant must be able to send a text message.');
+$assert($sentAttachmentMessage['id'] > 0, 'Conversation participant must be able to send an attachment-only message.');
+
+$editorMessages = $chat->messages($editorOne['id'], $conversationId);
+$assert(count($editorMessages) === 2, 'Other conversation participant must be able to read both messages.');
+$assert(count($editorMessages[1]['attachments'] ?? []) === 1, 'Chat message should expose its attachment metadata.');
+$expectHttp(
+    static fn () => $chat->messages($unrelatedEditor['id'], $conversationId),
+    403,
+    'Non-participants must not read conversation messages.'
+);
+$expectHttp(
+    static fn () => $mediaService->getDownload($unrelatedEditor['id'], $chatAttachmentId),
+    403,
+    'Non-participants must not download chat attachments.'
+);
+$chatDownload = $mediaService->getDownload($editorOne['id'], $chatAttachmentId);
+$assert(is_file($chatDownload['path']), 'Conversation participant must be able to download chat attachment.');
+$chat->markRead($editorOne['id'], $conversationId);
 
 $deliveryMediaId = $createPrivateMedia($editorOne['id'], 'delivery');
 $receiptOneMediaId = $createPrivateMedia($employer['id'], 'receipt-one');
@@ -337,6 +372,14 @@ $delivery = $projects->submitDelivery(
     'Final delivery from integration test.'
 );
 $assert($delivery['status'] === 'locked', 'New delivery must start locked.');
+
+$editorDeliveryDownload = $mediaService->getDownload($editorOne['id'], $deliveryMediaId);
+$assert(is_file($editorDeliveryDownload['path']), 'Editor must be able to retrieve their own private delivery.');
+$expectHttp(
+    static fn () => $mediaService->getDownload($employer['id'], $deliveryMediaId),
+    403,
+    'Employer must not download a locked project delivery.'
+);
 
 $expectHttp(
     static fn () => $projects->complete($employer['id'], $project['project_id']),
@@ -372,6 +415,14 @@ $assert($finalReview['delivery_released'] === true, 'Fully approved payment tota
 
 $deliveryStatusQuery->execute(['delivery_id' => $delivery['id']]);
 $assert($deliveryStatusQuery->fetchColumn() === 'released', 'Delivery must be released after full payment approval.');
+
+$employerDeliveryDownload = $mediaService->getDownload($employer['id'], $deliveryMediaId);
+$assert(is_file($employerDeliveryDownload['path']), 'Employer must be able to download delivery after full payment approval.');
+$expectHttp(
+    static fn () => $mediaService->getDownload($unrelatedEditor['id'], $deliveryMediaId),
+    403,
+    'Unrelated editor must not download another project delivery.'
+);
 
 $projects->complete($employer['id'], $project['project_id']);
 $completedStatus = $database->prepare('SELECT status FROM projects WHERE id = :id');
