@@ -77,19 +77,4 @@ final class AnalyticsController
         return $date;
     }
 
-    /**
-     * @param array{from:string,to:string} $bindings
-     */
-    private function countConvertedOrders(array $bindings): int
-    {
-        $statement = $this->database->prepare(
-            'SELECT COUNT(*)
-             FROM projects AS p
-             INNER JOIN orders AS o ON o.id = p.order_id
-             WHERE o.created_at >= :from AND o.created_at < :to'
-        );
-        $statement->execute($bindings);
-
-        return (int) $statement->fetchColumn();
-    }
 }
