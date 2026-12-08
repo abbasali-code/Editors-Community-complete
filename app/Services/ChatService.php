@@ -138,7 +138,7 @@ final class ChatService
                 $mediaQuery = $this->database->prepare(
                     "SELECT id FROM media_files
                      WHERE owner_id = ? AND visibility = 'private'
-                       AND scan_status IN ('clean', 'not_required')
+                       AND scan_status = 'clean'
                        AND deleted_at IS NULL AND id IN ($placeholders)"
                 );
                 $mediaQuery->execute(array_merge([$userId], $mediaIds));
