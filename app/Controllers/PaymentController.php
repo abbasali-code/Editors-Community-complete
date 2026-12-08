@@ -51,6 +51,15 @@ final class PaymentController
         return Response::json(['data' => ['payment' => $payment]], 201);
     }
 
+    public function pending(Request $request): Response
+    {
+        AuthGuard::requireAdmin($this->database);
+
+        return Response::json([
+            'data' => ['payments' => $this->payments->pendingForReview()],
+        ]);
+    }
+
     public function review(Request $request): Response
     {
         $admin = AuthGuard::requireAdmin($this->database);
