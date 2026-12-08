@@ -15,6 +15,7 @@ use App\Controllers\HealthController;
 use App\Controllers\OfferController;
 use App\Controllers\OrderController;
 use App\Controllers\ProfessionController;
+use App\Controllers\ProfileController;
 use App\Controllers\SessionController;
 use App\Core\Database;
 use App\Core\Request;
@@ -65,6 +66,9 @@ return static function (Router $router): void {
     $leaderboardController = static function () use ($databaseConnection): LeaderboardController {
         return new LeaderboardController($databaseConnection());
     };
+    $profileController = static function () use ($databaseConnection): ProfileController {
+        return new ProfileController($databaseConnection());
+    };
 
     $authController = static function (): AuthController {
         $databaseConfig = require dirname(__DIR__) . '/config/database.php';
@@ -76,6 +80,9 @@ return static function (Router $router): void {
 
     $router->get('/api/v1/health', [$health, 'show']);
     $router->get('/api/v1/session', [$session, 'show']);
+    $router->get('/api/v1/me/profile', static fn (Request $request): Response => $profileController()->show($request));
+    $router->post('/api/v1/me/profile', static fn (Request $request): Response => $profileController()->update($request));
+    $router->post('/api/v1/me/professions', static fn (Request $request): Response => $profileController()->updateProfessions($request));
     $router->get('/api/v1/professions', static fn (Request $request): Response => $professionController()->index());
     $router->get('/api/v1/leaderboards', static fn (Request $request): Response => $leaderboardController()->topEditors($request));
     $router->post('/api/v1/session/logout', [$session, 'destroy']);
