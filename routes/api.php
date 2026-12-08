@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 use App\Controllers\AnalyticsController;
+use App\Controllers\ChatController;
+use App\Controllers\PaymentController;
+use App\Controllers\ProjectController;
 use App\Controllers\AuthController;
 use App\Controllers\HealthController;
 use App\Controllers\OfferController;
@@ -37,6 +40,15 @@ return static function (Router $router): void {
     $offerController = static function () use ($databaseConnection): OfferController {
         return new OfferController($databaseConnection());
     };
+    $chatController = static function () use ($databaseConnection): ChatController {
+        return new ChatController($databaseConnection());
+    };
+    $projectController = static function () use ($databaseConnection): ProjectController {
+        return new ProjectController($databaseConnection());
+    };
+    $paymentController = static function () use ($databaseConnection): PaymentController {
+        return new PaymentController($databaseConnection());
+    };
 
     $authController = static function (): AuthController {
         $databaseConfig = require dirname(__DIR__) . '/config/database.php';
@@ -62,4 +74,18 @@ return static function (Router $router): void {
     $router->get('/api/v1/offers', static fn (Request $request): Response => $offerController()->forOrder($request));
     $router->post('/api/v1/offers/accept', static fn (Request $request): Response => $offerController()->accept($request));
     $router->post('/api/v1/offers/reject', static fn (Request $request): Response => $offerController()->reject($request));
+
+    $router->get('/api/v1/conversations', static fn (Request $request): Response => $chatController()->conversations($request));
+    $router->get('/api/v1/messages', static fn (Request $request): Response => $chatController()->messages($request));
+    $router->post('/api/v1/messages', static fn (Request $request): Response => $chatController()->send($request));
+    $router->post('/api/v1/messages/read', static fn (Request $request): Response => $chatController()->markRead($request));
+
+    $router->get('/api/v1/projects/mine', static fn (Request $request): Response => $projectController()->mine($request));
+    $router->post('/api/v1/projects/start', static fn (Request $request): Response => $projectController()->start($request));
+    $router->post('/api/v1/projects/deliver', static fn (Request $request): Response => $projectController()->deliver($request));
+    $router->post('/api/v1/projects/complete', static fn (Request $request): Response => $projectController()->complete($request));
+    $router->post('/api/v1/projects/dispute', static fn (Request $request): Response => $projectController()->dispute($request));
+
+    $router->post('/api/v1/payments/receipt', static fn (Request $request): Response => $paymentController()->submitReceipt($request));
+    $router->post('/api/v1/admin/payments/review', static fn (Request $request): Response => $paymentController()->review($request));
 };
