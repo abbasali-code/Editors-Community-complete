@@ -38,6 +38,29 @@ final class MediaController
         return Response::json(['data' => ['media' => $media]], 201);
     }
 
+    public function review(Request $request): Response
+    {
+        $admin = AuthGuard::requireAdmin($this->database);
+        $input = $request->json();
+        $mediaId = filter_var($input['media_id'] ?? null, FILTER_VALIDATE_INT);
+        $result = $input['result'] ?? null;
+        $note = $input['note'] ?? null;
+
+        if ($mediaId === false || $mediaId < 1) {
+            throw new HttpException(422, 'validation_error', 'شناسهٔ فایل معتبر نیست.');
+        }
+        if (!is_string($result) || !in_array($result, ['clean', 'blocked'], true)) {
+            throw new HttpException(422, 'validation_error', 'نتیجهٔ بررسی فایل معتبر نیست.');
+        }
+        if ($note !== null && !is_string($note)) {
+            throw new HttpException(422, 'validation_error', 'توضیح بررسی معتبر نیست.');
+        }
+
+        return Response::json([
+            'data' => ['media' => $this->media->reviewScanStatus($admin['id'], $mediaId, $result, $note)],
+        ]);
+    }
+
     public function download(Request $request): Response
     {
         $user = AuthGuard::requireUser($this->database);
