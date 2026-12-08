@@ -118,6 +118,7 @@ CREATE TABLE media_files (
     size_bytes BIGINT UNSIGNED NOT NULL,
     sha256 CHAR(64) NULL,
     visibility ENUM('public','private') NOT NULL DEFAULT 'private',
+    purpose ENUM('general','portfolio','chat','order_reference','payment_receipt','delivery') NOT NULL DEFAULT 'general',
     scan_status ENUM('pending','clean','blocked','not_required') NOT NULL DEFAULT 'pending',
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted_at DATETIME NULL,
