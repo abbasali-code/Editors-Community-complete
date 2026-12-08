@@ -28,7 +28,7 @@ final class ProjectService
                     (SELECT pd.access_status FROM project_deliveries AS pd
                      WHERE pd.project_id = p.id ORDER BY pd.id DESC LIMIT 1) AS delivery_access_status,
                     (SELECT COALESCE(SUM(pr.amount), 0.00) FROM payment_records AS pr
-                     WHERE pr.project_id = p.id AND pr.status = 'approved') AS approved_paid_total
+                     WHERE pr.project_id = p.id AND pr.status = \'approved\') AS approved_paid_total
              FROM projects AS p
              INNER JOIN orders AS o ON o.id = p.order_id
              WHERE p.employer_id = :employer_id OR p.editor_id = :editor_id
