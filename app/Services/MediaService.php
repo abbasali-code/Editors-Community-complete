@@ -250,7 +250,7 @@ final class MediaService
                     INNER JOIN conversation_participants AS cp
                         ON cp.conversation_id = msg.conversation_id
                     WHERE ma.media_file_id = :media_id_chat AND cp.user_id = :user_id_chat
-                      AND chat_media.purpose = 'chat'
+                      AND chat_media.purpose = \'chat\'
                       AND msg.deleted_at IS NULL
                 ) AS chat_access,
                 EXISTS(
@@ -259,7 +259,7 @@ final class MediaService
                     INNER JOIN projects AS p ON p.id = pd.project_id
                     INNER JOIN media_files AS delivery_media ON delivery_media.id = pd.media_file_id
                     WHERE pd.media_file_id = :media_id_delivery
-                      AND delivery_media.purpose = 'delivery'
+                      AND delivery_media.purpose = \'delivery\'
                       AND (
                         p.editor_id = :user_id_editor
                         OR (p.employer_id = :user_id_employer AND pd.access_status = \'released\')
