@@ -147,47 +147,29 @@ final class PaymentService
         try {
             $this->database->beginTransaction();
 
-            $referenceQuery = $this->database->prepare(
-                'SELECT project_id FROM payment_records WHERE id = :payment_id'
-            );
-            $referenceQuery->execute(['payment_id' => $paymentId]);
-            $projectId = $referenceQuery->fetchColumn();
-            if ($projectId === false) {
-                throw new HttpException(404, 'payment_not_found', 'رکورد پرداخت پیدا نشد.');
-            }
-
-            // Serialize receipt reviews per project so concurrent approvals cannot miss each other.
-            $projectQuery = $this->database->prepare(
-                'SELECT id, employer_id, editor_id, agreed_price
-                 FROM projects WHERE id = :project_id FOR UPDATE'
-            );
-            $projectQuery->execute(['project_id' => (int) $projectId]);
-            $project = $projectQuery->fetch();
-            if (!is_array($project)) {
-                throw new HttpException(404, 'project_not_found', 'پروژهٔ مربوط به رسید پیدا نشد.');
-            }
-
+            // This locking read serializes all receipt reviews on the associated project.
+            // No consistent read is issued before acquiring these locks.
             $paymentQuery = $this->database->prepare(
-                'SELECT id, project_id, payer_id, amount, status
-                 FROM payment_records
-                 WHERE id = :payment_id AND project_id = :project_id
+                'SELECT pr.id, pr.project_id, pr.payer_id, pr.amount, pr.status,
+                        p.employer_id, p.editor_id, p.agreed_price
+                 FROM payment_records AS pr
+                 INNER JOIN projects AS p ON p.id = pr.project_id
+                 WHERE pr.id = :payment_id
                  FOR UPDATE'
             );
-            $paymentQuery->execute([
-                'payment_id' => $paymentId,
-                'project_id' => (int) $projectId,
-            ]);
+            $paymentQuery->execute(['payment_id' => $paymentId]);
             $payment = $paymentQuery->fetch();
 
             if (!is_array($payment)) {
                 throw new HttpException(404, 'payment_not_found', 'رکورد پرداخت پیدا نشد.');
             }
-            if ((int) $payment['payer_id'] !== (int) $project['employer_id']) {
+            if ((int) $payment['payer_id'] !== (int) $payment['employer_id']) {
                 throw new HttpException(409, 'payment_owner_mismatch', 'مالک رسید با کارفرمای پروژه مطابقت ندارد.');
             }
             if ($payment['status'] !== 'submitted') {
                 throw new HttpException(409, 'payment_already_reviewed', 'این رسید قبلاً بررسی شده است.');
             }
+            $projectId = (int) $payment['project_id'];
 
             $this->database->prepare(
                 'UPDATE payment_records
@@ -216,7 +198,7 @@ final class PaymentService
                     'UPDATE project_deliveries
                      SET access_status = \'released\', released_at = UTC_TIMESTAMP()
                      WHERE project_id = :project_id AND access_status = \'locked\''
-                )->execute(['project_id' => (int) $payment['project_id']]);
+                )->execute(['project_id' => $projectId]);
             }
 
             $event = $decision === 'approved' ? 'payment_approved' : 'payment_rejected';
@@ -235,15 +217,29 @@ final class PaymentService
                 ? ($isFullyPaid ? 'پرداخت کامل تأیید شد؛ فایل‌های تحویل آزاد شدند.' : 'پرداخت تأیید شد؛ برای آزادسازی خروجی، پرداخت باقی‌مانده لازم است.')
                 : 'رسید پرداخت تأیید نشد؛ جزئیات را در پروژه بررسی کنید.';
 
-            $this->database->prepare(
+            $notify = $this->database->prepare(
                 'INSERT INTO notifications (user_id, type, title, body, resource_type, resource_id)
                  VALUES (:user_id, :type, :title, :body, \'project\', :resource_id)'
-            )->execute([
-                'user_id' => (int) $payment['payer_id'],
-                'type' => $event,
-                'title' => $notifyTitle,
-                'body' => $notifyBody,
-                'resource_id' => (int) $projectId,
+            );
+            foreach ([(int) $payment['payer_id'], (int) $project['editor_id']] as $recipientId) {
+                $notify->execute([
+                    'user_id' => $recipientId,
+                    'type' => $event,
+                    'title' => $notifyTitle,
+                    'body' => $notifyBody,
+                    'resource_id' => $projectId,
+                ]);
+            }
+
+            $audit = $this->database->prepare(
+                'INSERT INTO admin_audit_logs (admin_id, action, target_type, target_id, details)
+                 VALUES (:admin_id, :action, \'payment\', :target_id, :details)'
+            );
+            $audit->execute([
+                'admin_id' => $adminId,
+                'action' => 'payment_' . $decision,
+                'target_id' => $paymentId,
+                'details' => json_encode(['project_id' => $projectId], JSON_THROW_ON_ERROR),
             ]);
 
             $this->database->commit();
