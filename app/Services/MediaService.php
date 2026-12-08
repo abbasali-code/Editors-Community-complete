@@ -129,6 +129,28 @@ final class MediaService
     }
 
     /**
+     * @return list<array<string, mixed>>
+     */
+    public function pendingForReview(int $limit = 40): array
+    {
+        $limit = max(1, min($limit, 100));
+        $statement = $this->database->prepare(
+            'SELECT m.id, m.owner_id, u.username, u.display_name,
+                    m.original_name, m.mime_type, m.extension, m.size_bytes,
+                    m.sha256, m.created_at
+             FROM media_files AS m
+             INNER JOIN users AS u ON u.id = m.owner_id
+             WHERE m.scan_status = \'pending\' AND m.deleted_at IS NULL
+             ORDER BY m.created_at ASC, m.id ASC
+             LIMIT :limit'
+        );
+        $statement->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $statement->execute();
+
+        return $statement->fetchAll();
+    }
+
+    /**
      * Records the result of a file safety review. The caller must be an authenticated admin.
      *
      * @return array{id:int,scan_status:string}
