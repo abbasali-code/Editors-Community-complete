@@ -37,6 +37,11 @@ State-changing requests must include the current `X-CSRF-Token` obtained from `G
 | GET | `/api/v1/me/profile` | Read current account and private profile |
 | POST | `/api/v1/me/profile` | Update current display name, phone and role profile |
 | POST | `/api/v1/me/professions` | Editor replaces profession selection (maximum four) |
+| GET | `/api/v1/portfolio?editor_id={id}` | List public portfolio items for an editor |
+| GET | `/api/v1/portfolio/mine` | List the authenticated editor's own portfolio |
+| POST | `/api/v1/portfolio` | Create a portfolio item using reviewed portfolio-purpose media |
+| POST | `/api/v1/portfolio/update` | Update an owned portfolio item |
+| POST | `/api/v1/portfolio/delete` | Soft-delete an owned portfolio item |
 | GET | `/api/v1/professions` | Active profession catalog and editor selection limit |
 | GET | `/api/v1/leaderboards?profession={slug}` | Top 10 active editors for a profession |
 | POST | `/api/v1/session/logout` | Destroy current session |
@@ -67,6 +72,7 @@ State-changing requests must include the current `X-CSRF-Token` obtained from `G
 | GET | `/api/v1/notifications` | List notifications for the current user |
 | POST | `/api/v1/notifications/read` | Mark one owned notification as read |
 | POST | `/api/v1/notifications/read-all` | Mark all current-user notifications as read |
+| GET | `/api/v1/media/public-image?id={id}` | Read an approved public portfolio image without a login |
 | POST | `/api/v1/media/upload` | Multipart private-file upload; field name is `file`; uploads start quarantined |
 | GET | `/api/v1/media/download?id={id}` | Download a clean file after ownership, participant and delivery-state checks |
 | POST | `/api/v1/admin/media/review` | Admin marks a pending file clean or blocked after an external safety scan |
