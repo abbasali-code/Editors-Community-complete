@@ -339,6 +339,12 @@ $conversationQuery = $database->prepare(
 $conversationQuery->execute(['project_id' => $project['project_id']]);
 $conversationId = (int) $conversationQuery->fetchColumn();
 $assert($conversationId > 0, 'Project conversation must be created.');
+$employerConversations = (new ChatService($database))->conversationsFor($employer['id']);
+$assert(
+    count($employerConversations) === 1
+        && $employerConversations[0]['other_party_name'] === 'Updated Integration Editor',
+    'Conversation list must include the other participant display name.'
+);
 
 $participantQuery = $database->prepare(
     'SELECT COUNT(*) FROM conversation_participants WHERE conversation_id = :conversation_id'
@@ -406,6 +412,10 @@ $createPrivateMedia = static function (int $ownerId, string $suffix, string $pur
 
 $chat = new ChatService($database);
 $chatAttachmentId = $createPrivateMedia($employer['id'], 'chat-attachment', 'chat');
+$employerChatMedia = $mediaService->mine($employer['id'], 'chat');
+$editorChatMedia = $mediaService->mine($editorOne['id'], 'chat');
+$assert(count($employerChatMedia) === 1, 'User media listing must return only the selected owner and purpose.');
+$assert(count($editorChatMedia) === 0, 'User media listing must not expose another account private media.');
 $sentMessage = $chat->sendText($employer['id'], $conversationId, 'Integration test message.');
 $sentAttachmentMessage = $chat->sendText($employer['id'], $conversationId, '', [$chatAttachmentId]);
 $assert($sentMessage['id'] > 0, 'Conversation participant must be able to send a text message.');
@@ -487,6 +497,8 @@ $expectHttp(
     423,
     'Unreviewed uploads must remain quarantined.'
 );
+$adminPendingDownload = $mediaService->getDownload($adminId, $pendingMediaId);
+$assert(is_file($adminPendingDownload['path']), 'Administrator must be able to download pending media for manual review.');
 
 $scanReview = $mediaService->reviewScanStatus($adminId, $pendingMediaId, 'clean', 'Reviewed in integration test.');
 $assert($scanReview['scan_status'] === 'clean', 'Admin file review must mark a pending file as clean.');
