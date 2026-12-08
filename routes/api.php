@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Controllers\AdminController;
 use App\Controllers\AnalyticsController;
 use App\Controllers\ChatController;
 use App\Controllers\PaymentController;
+use App\Controllers\NotificationController;
 use App\Controllers\ProjectController;
 use App\Controllers\AuthController;
 use App\Controllers\HealthController;
@@ -49,6 +51,12 @@ return static function (Router $router): void {
     $paymentController = static function () use ($databaseConnection): PaymentController {
         return new PaymentController($databaseConnection());
     };
+    $adminController = static function () use ($databaseConnection): AdminController {
+        return new AdminController($databaseConnection());
+    };
+    $notificationController = static function () use ($databaseConnection): NotificationController {
+        return new NotificationController($databaseConnection());
+    };
 
     $authController = static function (): AuthController {
         $databaseConfig = require dirname(__DIR__) . '/config/database.php';
@@ -88,4 +96,10 @@ return static function (Router $router): void {
 
     $router->post('/api/v1/payments/receipt', static fn (Request $request): Response => $paymentController()->submitReceipt($request));
     $router->post('/api/v1/admin/payments/review', static fn (Request $request): Response => $paymentController()->review($request));
+    $router->get('/api/v1/admin/employer-applications', static fn (Request $request): Response => $adminController()->employerApplications($request));
+    $router->post('/api/v1/admin/employer-applications/review', static fn (Request $request): Response => $adminController()->reviewEmployerApplication($request));
+
+    $router->get('/api/v1/notifications', static fn (Request $request): Response => $notificationController()->index($request));
+    $router->post('/api/v1/notifications/read', static fn (Request $request): Response => $notificationController()->markRead($request));
+    $router->post('/api/v1/notifications/read-all', static fn (Request $request): Response => $notificationController()->markAllRead($request));
 };
