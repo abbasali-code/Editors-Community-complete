@@ -12,7 +12,8 @@ final class Response
     private function __construct(
         private readonly int $status,
         private readonly string $content,
-        private readonly array $headers
+        private readonly array $headers,
+        private readonly ?string $filePath = null
     ) {
     }
 
@@ -34,6 +35,25 @@ final class Response
         return new self($status, $content, ['Content-Type' => 'text/html; charset=utf-8']);
     }
 
+    public static function download(string $filePath, string $fileName): self
+    {
+        $safeName = basename(str_replace('\\', '/', $fileName));
+        $safeName = preg_replace('/[\r\n"\\\\]/', '_', $safeName) ?? 'download';
+        $asciiName = preg_replace('/[^A-Za-z0-9._-]/', '_', $safeName) ?? 'download';
+        if ($asciiName === '' || $asciiName === '.' || $asciiName === '..') {
+            $asciiName = 'download';
+        }
+
+        $headers = [
+            'Content-Type' => 'application/octet-stream',
+            'Content-Disposition' => 'attachment; filename="' . $asciiName . '"; filename*=UTF-8\'\'' . rawurlencode($safeName),
+            'Content-Length' => (string) (filesize($filePath) ?: 0),
+            'X-Content-Type-Options' => 'nosniff',
+        ];
+
+        return new self(200, '', $headers, $filePath);
+    }
+
     public function statusCode(): int
     {
         return $this->status;
@@ -53,6 +73,17 @@ final class Response
         }
 
         header('Cache-Control: no-store');
+
+        if ($this->filePath !== null) {
+            if (!is_file($this->filePath) || !is_readable($this->filePath)) {
+                http_response_code(404);
+                exit;
+            }
+
+            readfile($this->filePath);
+            exit;
+        }
+
         echo $this->content;
         exit;
     }
