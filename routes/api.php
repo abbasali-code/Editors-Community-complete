@@ -127,6 +127,7 @@ return static function (Router $router): void {
 
     $router->get('/api/v1/media/public-image', static fn (Request $request): Response => $mediaController()->publicImage($request));
     $router->post('/api/v1/media/upload', static fn (Request $request): Response => $mediaController()->upload($request));
+    $router->get('/api/v1/media/mine', static fn (Request $request): Response => $mediaController()->mine($request));
 
     $router->get('/api/v1/portfolio', static fn (Request $request): Response => $portfolioController()->publicForEditor($request));
     $router->get('/api/v1/portfolio/mine', static fn (Request $request): Response => $portfolioController()->mine($request));
