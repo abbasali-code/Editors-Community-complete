@@ -25,17 +25,6 @@ final class ProjectService
                     p.currency, p.agreed_duration_days, p.created_at, p.delivered_at
              FROM projects AS p
              INNER JOIN orders AS o ON o.id = p.order_id
-             WHERE p.employer_id = :user_id OR p.editor_id = :user_id
-             ORDER BY p.updated_at DESC, p.id DESC
-             LIMIT :limit'
-        );
-        // Native PDO prepares require unique names for repeated placeholders.
-        $statement = $this->database->prepare(
-            'SELECT p.id, p.public_code, p.order_id, o.title AS order_title,
-                    p.employer_id, p.editor_id, p.status, p.agreed_price,
-                    p.currency, p.agreed_duration_days, p.created_at, p.delivered_at
-             FROM projects AS p
-             INNER JOIN orders AS o ON o.id = p.order_id
              WHERE p.employer_id = :employer_id OR p.editor_id = :editor_id
              ORDER BY p.updated_at DESC, p.id DESC
              LIMIT :limit'
