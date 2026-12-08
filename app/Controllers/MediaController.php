@@ -43,6 +43,19 @@ final class MediaController
         return Response::json(['data' => ['media' => $media]], 201);
     }
 
+    public function mine(Request $request): Response
+    {
+        $user = AuthGuard::requireUser($this->database);
+        $purpose = $request->query()['purpose'] ?? null;
+        if ($purpose !== null && !is_string($purpose)) {
+            throw new HttpException(422, 'invalid_media_purpose', 'نوع کاربرد فایل معتبر نیست.');
+        }
+
+        return Response::json([
+            'data' => ['media' => $this->media->mine($user['id'], $purpose)],
+        ]);
+    }
+
     public function pending(Request $request): Response
     {
         AuthGuard::requireAdmin($this->database);
