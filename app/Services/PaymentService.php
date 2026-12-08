@@ -85,8 +85,8 @@ final class PaymentService
             $mediaQuery = $this->database->prepare(
                 'SELECT id FROM media_files
                  WHERE id = :media_id AND owner_id = :owner_id
-                   AND visibility = \'private\'
-                   AND scan_status IN (\'clean\', \'not_required\')
+                   AND purpose = 'payment_receipt' AND visibility = \'private\'
+                   AND scan_status = \'clean\'
                    AND deleted_at IS NULL
                  LIMIT 1'
             );
