@@ -6,6 +6,7 @@ use App\Controllers\AdminController;
 use App\Controllers\AnalyticsController;
 use App\Controllers\ChatController;
 use App\Controllers\PaymentController;
+use App\Controllers\LeaderboardController;
 use App\Controllers\MediaController;
 use App\Controllers\NotificationController;
 use App\Controllers\ProjectController;
@@ -61,6 +62,9 @@ return static function (Router $router): void {
     $mediaController = static function () use ($databaseConnection): MediaController {
         return new MediaController($databaseConnection());
     };
+    $leaderboardController = static function () use ($databaseConnection): LeaderboardController {
+        return new LeaderboardController($databaseConnection());
+    };
 
     $authController = static function (): AuthController {
         $databaseConfig = require dirname(__DIR__) . '/config/database.php';
@@ -73,6 +77,7 @@ return static function (Router $router): void {
     $router->get('/api/v1/health', [$health, 'show']);
     $router->get('/api/v1/session', [$session, 'show']);
     $router->get('/api/v1/professions', static fn (Request $request): Response => $professionController()->index());
+    $router->get('/api/v1/leaderboards', static fn (Request $request): Response => $leaderboardController()->topEditors($request));
     $router->post('/api/v1/session/logout', [$session, 'destroy']);
     $router->post('/api/v1/auth/register', static fn (Request $request): Response => $authController()->register($request));
     $router->post('/api/v1/auth/login', static fn (Request $request): Response => $authController()->login($request));
