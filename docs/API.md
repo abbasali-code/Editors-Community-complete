@@ -35,12 +35,14 @@ State-changing requests must include the current `X-CSRF-Token` obtained from `G
 | GET | `/api/v1/health` | Liveness check |
 | GET | `/api/v1/session` | Session state and CSRF token |
 | POST | `/api/v1/session/logout` | Destroy current session |
+| POST | `/api/v1/auth/register` | Register editor or submit employer application |
+| POST | `/api/v1/auth/login` | Sign in with username/email and password |
 
 These endpoints are the initial foundation only. The remaining endpoint families below are design targets, not implemented routes yet.
 
 ## Planned endpoint families
 
-- `/auth/register`, `/auth/login`, `/auth/logout`
+- `/auth/logout` (session endpoint above)
 - `/me/profile`, `/me/professions`
 - `/employer/applications`
 - `/orders`, `/orders/{id}`, `/orders/{id}/offers`
