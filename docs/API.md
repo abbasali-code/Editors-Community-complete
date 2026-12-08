@@ -34,6 +34,9 @@ State-changing requests must include the current `X-CSRF-Token` obtained from `G
 |---|---|---|
 | GET | `/api/v1/health` | Liveness check |
 | GET | `/api/v1/session` | Session state and CSRF token |
+| GET | `/api/v1/me/profile` | Read current account and private profile |
+| POST | `/api/v1/me/profile` | Update current display name, phone and role profile |
+| POST | `/api/v1/me/professions` | Editor replaces profession selection (maximum four) |
 | GET | `/api/v1/professions` | Active profession catalog and editor selection limit |
 | GET | `/api/v1/leaderboards?profession={slug}` | Top 10 active editors for a profession |
 | POST | `/api/v1/session/logout` | Destroy current session |
@@ -82,4 +85,4 @@ The implemented endpoints form the first account and order-workflow slice. Other
 - `/portfolio`, `/academy/courses`, `/academy/applications`
 - Additional `/admin/*` administration endpoints
 
-All identifiers require authorization and ownership checks. Knowing a record ID is never sufficient permission.
+All identifiers require authorization and ownership checks. Knowing a record ID is never sufficient permission. Email changes are intentionally disabled until a verification flow is implemented.
