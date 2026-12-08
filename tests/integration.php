@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 require dirname(__DIR__) . '/app/autoload.php';
 
+use App\Core\AuthGuard;
 use App\Core\Database;
 use App\Core\Env;
 use App\Core\HttpException;
 use App\Core\Request;
+use App\Services\AdminService;
 use App\Services\AuthService;
 use App\Services\ChatService;
 use App\Services\OfferService;
 use App\Services\OrderService;
+use App\Services\NotificationService;
 use App\Services\PaymentService;
 use App\Services\ProjectService;
 use App\Support\Decimal;
@@ -110,12 +113,40 @@ $expectHttp(
     'Pending employer accounts must not be able to sign in.'
 );
 
-// Simulate the approval result directly because the admin review module is not implemented yet.
-$database->prepare('UPDATE users SET status = \'active\' WHERE id = :id')
-    ->execute(['id' => $employer['id']]);
-$database->prepare(
-    'UPDATE employer_applications SET status = \'approved\' WHERE user_id = :user_id AND status = \'pending\''
-)->execute(['user_id' => $employer['id']]);
+$adminStatement = $database->prepare(
+    'INSERT INTO users (username, display_name, password_hash, role, status)
+     VALUES (:username, :display_name, :password_hash, \'admin\', \'active\')'
+);
+$adminStatement->execute([
+    'username' => 'it_' . $unique . '_admin',
+    'display_name' => 'Integration Admin',
+    'password_hash' => password_hash($password, PASSWORD_DEFAULT),
+]);
+$adminId = (int) $database->lastInsertId();
+
+$applicationQuery = $database->prepare(
+    'SELECT id FROM employer_applications WHERE user_id = :user_id AND status = \'pending\' LIMIT 1'
+);
+$applicationQuery->execute(['user_id' => $employer['id']]);
+$applicationId = (int) $applicationQuery->fetchColumn();
+$assert($applicationId > 0, 'Employer registration must create a pending application.');
+
+$_SESSION['user_id'] = $adminId;
+$admin = AuthGuard::requireAdmin($database);
+$assert($admin['id'] === $adminId, 'Database-backed role guard must identify the active admin.');
+
+$adminService = new AdminService($database);
+$pendingApplications = $adminService->employerApplications('pending');
+$assert(count($pendingApplications) >= 1, 'Admin must be able to list pending employer applications.');
+
+$review = $adminService->reviewEmployerApplication($adminId, $applicationId, 'approved', 'Approved by integration test.');
+$assert($review['account_status'] === 'active', 'Approved employer application must activate the account.');
+
+$expectHttp(
+    static fn () => $adminService->reviewEmployerApplication($adminId, $applicationId, 'approved'),
+    409,
+    'Employer application must not be reviewed twice.'
+);
 
 $loggedInEmployer = $auth->login([
     'identifier' => $employer['username'],
@@ -123,6 +154,18 @@ $loggedInEmployer = $auth->login([
 ], '127.0.0.1');
 $assert($loggedInEmployer['id'] === $employer['id'], 'Approved employer must be able to sign in.');
 $assert(($_SESSION['_csrf_token'] ?? null) === null, 'CSRF token must be rotated after successful login.');
+
+$notifications = new NotificationService($database);
+$employerInbox = $notifications->listForUser($employer['id']);
+$assert($employerInbox['unread_count'] >= 1, 'Approved employer must receive an application decision notification.');
+if ($employerInbox['items'] !== []) {
+    $notifications->markRead($employer['id'], (int) $employerInbox['items'][0]['id']);
+}
+$expectHttp(
+    static fn () => $notifications->markRead($unrelatedEditor['id'], (int) $employerInbox['items'][0]['id']),
+    404,
+    'A user must not mark another user notification as read.'
+);
 
 $request = new Request('POST', '/test', [], ['x-csrf-token' => 'test'], '{}');
 $assert($request->json() === [], 'JSON object body must decode to an associative array.');
@@ -261,18 +304,7 @@ $expectHttp(
 );
 $chat->markRead($editorOne['id'], $conversationId);
 
-// Prepare a test-only administrator and private media records.
-$adminStatement = $database->prepare(
-    'INSERT INTO users (username, display_name, password_hash, role, status)
-     VALUES (:username, :display_name, :password_hash, \'admin\', \'active\')'
-);
-$adminStatement->execute([
-    'username' => 'it_' . $unique . '_admin',
-    'display_name' => 'Integration Admin',
-    'password_hash' => password_hash($password, PASSWORD_DEFAULT),
-]);
-$adminId = (int) $database->lastInsertId();
-
+// Create private media records for delivery and payment receipt integration tests.
 $createPrivateMedia = static function (int $ownerId, string $suffix) use ($database, $unique): int {
     $statement = $database->prepare(
         'INSERT INTO media_files
