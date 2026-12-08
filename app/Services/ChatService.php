@@ -160,7 +160,7 @@ final class ChatService
 
     private function assertParticipant(int $userId, int $conversationId, bool $forUpdate = false): void
     {
-        $sql = 'SELECT id FROM conversation_participants
+        $sql = 'SELECT user_id FROM conversation_participants
                 WHERE conversation_id = :conversation_id AND user_id = :user_id';
         if ($forUpdate) {
             $sql .= ' FOR UPDATE';
