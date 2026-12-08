@@ -1,0 +1,11 @@
+/.env
+/config/local.php
+/vendor/
+/storage/private/*
+!/storage/private/.gitkeep
+/storage/logs/*
+!/storage/logs/.gitkeep
+.DS_Store
+Thumbs.db
+*.log
+.phpunit.cache/
