@@ -39,16 +39,22 @@ State-changing requests must include the current `X-CSRF-Token` obtained from `G
 | POST | `/api/v1/auth/register` | Register editor or submit employer application |
 | POST | `/api/v1/auth/login` | Sign in with username/email and password |
 | GET | `/api/v1/admin/analytics/overview` | Admin-only aggregate analytics; optional `from` and `to` dates (`YYYY-MM-DD`) |
+| POST | `/api/v1/orders` | Employer creates an order |
+| GET | `/api/v1/orders/open` | Editor sees open orders matching selected professions |
+| GET | `/api/v1/orders/mine` | Employer lists their orders |
+| POST | `/api/v1/offers` | Editor submits one offer for an order |
+| GET | `/api/v1/offers/mine` | Editor lists submitted offers |
+| GET | `/api/v1/offers?order_id={id}` | Employer lists offers for an owned order |
+| POST | `/api/v1/offers/accept` | Employer accepts one offer and creates a project |
+| POST | `/api/v1/offers/reject` | Employer rejects one pending offer |
 
-These endpoints are the initial foundation only. The remaining endpoint families below are design targets, not implemented routes yet.
+The implemented endpoints form the first account and order-workflow slice. Other modules are still planned.
 
 ## Planned endpoint families
 
 - `/auth/logout` (session endpoint above)
 - `/me/profile`, `/me/professions`
 - `/employer/applications`
-- `/orders`, `/orders/{id}`, `/orders/{id}/offers`
-- `/offers/{id}/accept`, `/offers/{id}/reject`
 - `/projects/{id}`, `/projects/{id}/deliveries`
 - `/projects/{id}/payments`, `/payments/{id}/receipt`
 - `/conversations`, `/conversations/{id}/messages`
