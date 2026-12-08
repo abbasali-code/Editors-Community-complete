@@ -41,13 +41,17 @@ final class ChatController
             throw new HttpException(422, 'validation_error', 'شناسهٔ گفت‌وگو معتبر نیست.');
         }
 
+        if ($beforeId === false || ($beforeId !== null && $beforeId < 1)) {
+            throw new HttpException(422, 'validation_error', 'شناسهٔ پیام برای صفحه‌بندی معتبر نیست.');
+        }
+
         return Response::json([
             'data' => [
                 'messages' => $this->chat->messages(
                     $user['id'],
                     $conversationId,
                     $limit === false ? 40 : $limit,
-                    $beforeId === false ? null : $beforeId
+                    $beforeId
                 ),
             ],
         ]);
