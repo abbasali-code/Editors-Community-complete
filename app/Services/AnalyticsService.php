@@ -108,6 +108,7 @@ final class AnalyticsService
         $orders = $this->countInRange('orders', 'created_at', $bindings);
         $offers = $this->countInRange('offers', 'created_at', $bindings);
         $completedProjects = $this->countInRange('projects', 'completed_at', $bindings);
+        $ordersWithProjects = $this->countConvertedOrders($bindings);
         $pendingEmployerApplications = (int) $this->database
             ->query("SELECT COUNT(*) FROM employer_applications WHERE status = 'pending'")
             ->fetchColumn();
@@ -121,13 +122,30 @@ final class AnalyticsService
                 'orders_created' => $orders,
                 'offers_submitted' => $offers,
                 'projects_completed' => $completedProjects,
+                'orders_with_projects' => $ordersWithProjects,
                 'pending_employer_applications' => $pendingEmployerApplications,
-                'completion_to_order_ratio_percent' => $orders > 0
-                    ? round(($completedProjects / $orders) * 100, 2)
+                'order_to_project_ratio_percent' => $orders > 0
+                    ? round(($ordersWithProjects / $orders) * 100, 2)
                     : 0.0,
             ],
             'events' => $events,
         ];
+    }
+
+    /**
+     * @param array{from:string,to:string} $bindings
+     */
+    private function countConvertedOrders(array $bindings): int
+    {
+        $statement = $this->database->prepare(
+            'SELECT COUNT(*)
+             FROM projects AS p
+             INNER JOIN orders AS o ON o.id = p.order_id
+             WHERE o.created_at >= :from AND o.created_at < :to'
+        );
+        $statement->execute($bindings);
+
+        return (int) $statement->fetchColumn();
     }
 
     /**
