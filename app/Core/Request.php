@@ -92,7 +92,7 @@ final class Request
             throw new HttpException(400, 'invalid_json', 'بدنهٔ درخواست معتبر نیست.');
         }
 
-        if (!$decoded instanceof \\stdClass) {
+        if (!($decoded instanceof \\stdClass)) {
             throw new HttpException(400, 'invalid_json_shape', 'ساختار JSON باید یک شیء باشد.');
         }
 
