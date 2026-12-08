@@ -63,6 +63,8 @@ State-changing requests must include the current `X-CSRF-Token` obtained from `G
 | GET | `/api/v1/notifications` | List notifications for the current user |
 | POST | `/api/v1/notifications/read` | Mark one owned notification as read |
 | POST | `/api/v1/notifications/read-all` | Mark all current-user notifications as read |
+| POST | `/api/v1/media/upload` | Multipart private-file upload; field name is `file` |
+| GET | `/api/v1/media/download?id={id}` | Download a file after ownership, participant and delivery-state checks |
 
 The implemented endpoints form the first account and order-workflow slice. Other modules are still planned.
 
