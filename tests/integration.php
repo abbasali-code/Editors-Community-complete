@@ -321,7 +321,7 @@ $createPrivateMedia = static function (int $ownerId, string $suffix) use ($datab
          (owner_id, storage_disk, object_key, original_name, mime_type, extension,
           size_bytes, visibility, scan_status)
          VALUES (:owner_id, \'local_private\', :object_key, :original_name,
-                 \'application/pdf\', \'pdf\', :size_bytes, \'private\', \'not_required\')'
+                 \'application/pdf\', \'pdf\', :size_bytes, \'private\', \'clean\')'
     );
     $statement->execute([
         'owner_id' => $ownerId,
