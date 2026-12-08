@@ -15,6 +15,7 @@ use App\Controllers\HealthController;
 use App\Controllers\OfferController;
 use App\Controllers\OrderController;
 use App\Controllers\ProfessionController;
+use App\Controllers\PortfolioController;
 use App\Controllers\ProfileController;
 use App\Controllers\SessionController;
 use App\Core\Database;
@@ -69,6 +70,9 @@ return static function (Router $router): void {
     $profileController = static function () use ($databaseConnection): ProfileController {
         return new ProfileController($databaseConnection());
     };
+    $portfolioController = static function () use ($databaseConnection): PortfolioController {
+        return new PortfolioController($databaseConnection());
+    };
 
     $authController = static function (): AuthController {
         $databaseConfig = require dirname(__DIR__) . '/config/database.php';
@@ -120,7 +124,14 @@ return static function (Router $router): void {
     $router->post('/api/v1/notifications/read', static fn (Request $request): Response => $notificationController()->markRead($request));
     $router->post('/api/v1/notifications/read-all', static fn (Request $request): Response => $notificationController()->markAllRead($request));
 
+    $router->get('/api/v1/media/public-image', static fn (Request $request): Response => $mediaController()->publicImage($request));
     $router->post('/api/v1/media/upload', static fn (Request $request): Response => $mediaController()->upload($request));
+
+    $router->get('/api/v1/portfolio', static fn (Request $request): Response => $portfolioController()->publicForEditor($request));
+    $router->get('/api/v1/portfolio/mine', static fn (Request $request): Response => $portfolioController()->mine($request));
+    $router->post('/api/v1/portfolio', static fn (Request $request): Response => $portfolioController()->create($request));
+    $router->post('/api/v1/portfolio/update', static fn (Request $request): Response => $portfolioController()->update($request));
+    $router->post('/api/v1/portfolio/delete', static fn (Request $request): Response => $portfolioController()->delete($request));
     $router->get('/api/v1/admin/media/pending', static fn (Request $request): Response => $mediaController()->pending($request));
     $router->post('/api/v1/admin/media/review', static fn (Request $request): Response => $mediaController()->review($request));
     $router->get('/api/v1/media/download', static fn (Request $request): Response => $mediaController()->download($request));
