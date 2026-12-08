@@ -301,10 +301,10 @@ $mediaService = new MediaService($database, [
     'max_upload_bytes' => 10485760,
 ]);
 
-$createPrivateMedia = static function (int $ownerId, string $suffix) use ($database, $storage): int {
+$createPrivateMedia = static function (int $ownerId, string $suffix) use ($database, $storage, $testStorageRoot): int {
     $datePath = gmdate('Y/m/d');
     $objectKey = $datePath . '/' . bin2hex(random_bytes(24)) . '.pdf';
-    $directory = dirname($storage->pathForKey($objectKey));
+    $directory = $testStorageRoot . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $datePath);
 
     if (!is_dir($directory) && !mkdir($directory, 0750, true) && !is_dir($directory)) {
         throw new RuntimeException('Unable to create integration-test storage directory.');
