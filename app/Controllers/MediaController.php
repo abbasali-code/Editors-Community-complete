@@ -33,7 +33,12 @@ final class MediaController
             throw new HttpException(422, 'file_required', 'فایل موردنظر را انتخاب کنید.');
         }
 
-        $media = $this->media->uploadPrivate($user['id'], $file);
+        $purpose = $_POST['purpose'] ?? 'general';
+        if (!is_string($purpose)) {
+            throw new HttpException(422, 'invalid_media_purpose', 'نوع کاربرد فایل معتبر نیست.');
+        }
+
+        $media = $this->media->uploadPrivate($user['id'], $file, $purpose);
 
         return Response::json(['data' => ['media' => $media]], 201);
     }
