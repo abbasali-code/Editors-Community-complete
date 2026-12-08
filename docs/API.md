@@ -47,6 +47,17 @@ State-changing requests must include the current `X-CSRF-Token` obtained from `G
 | GET | `/api/v1/offers?order_id={id}` | Employer lists offers for an owned order |
 | POST | `/api/v1/offers/accept` | Employer accepts one offer and creates a project |
 | POST | `/api/v1/offers/reject` | Employer rejects one pending offer |
+| GET | `/api/v1/conversations` | List conversations for the authenticated participant |
+| GET | `/api/v1/messages?conversation_id={id}` | List messages for a conversation participant |
+| POST | `/api/v1/messages` | Send a text message to a conversation |
+| POST | `/api/v1/messages/read` | Mark a conversation as read |
+| GET | `/api/v1/projects/mine` | List projects for the authenticated user |
+| POST | `/api/v1/projects/start` | Assigned editor starts work |
+| POST | `/api/v1/projects/deliver` | Editor submits a private final-delivery media record |
+| POST | `/api/v1/projects/complete` | Employer completes a paid and released project |
+| POST | `/api/v1/projects/dispute` | Project participant opens a dispute |
+| POST | `/api/v1/payments/receipt` | Employer submits a manual payment receipt media record |
+| POST | `/api/v1/admin/payments/review` | Admin approves or rejects a submitted receipt |
 
 The implemented endpoints form the first account and order-workflow slice. Other modules are still planned.
 
