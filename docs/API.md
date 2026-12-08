@@ -1,0 +1,55 @@
+# API contract
+
+Base path: `/api/v1`  
+Transport: HTTPS, same-origin JSON.
+
+## Response shape
+
+Success:
+
+```json
+{
+  "data": {},
+  "meta": {}
+}
+```
+
+Error:
+
+```json
+{
+  "error": {
+    "code": "validation_error",
+    "message": "درخواست معتبر نیست.",
+    "fields": {}
+  }
+}
+```
+
+State-changing requests must include the current `X-CSRF-Token` obtained from `GET /api/v1/session`. Cookies are sent with same-origin credentials.
+
+## Implemented foundation endpoints
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/v1/health` | Liveness check |
+| GET | `/api/v1/session` | Session state and CSRF token |
+| POST | `/api/v1/session/logout` | Destroy current session |
+
+These endpoints are the initial foundation only. The remaining endpoint families below are design targets, not implemented routes yet.
+
+## Planned endpoint families
+
+- `/auth/register`, `/auth/login`, `/auth/logout`
+- `/me/profile`, `/me/professions`
+- `/employer/applications`
+- `/orders`, `/orders/{id}`, `/orders/{id}/offers`
+- `/offers/{id}/accept`, `/offers/{id}/reject`
+- `/projects/{id}`, `/projects/{id}/deliveries`
+- `/projects/{id}/payments`, `/payments/{id}/receipt`
+- `/conversations`, `/conversations/{id}/messages`
+- `/media/{id}/content`
+- `/portfolio`, `/academy/courses`, `/academy/applications`
+- `/admin/*`, `/admin/analytics/*`
+
+All identifiers require authorization and ownership checks. Knowing a record ID is never sufficient permission.
