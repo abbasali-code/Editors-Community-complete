@@ -40,7 +40,7 @@ final class MediaService
                  (owner_id, storage_disk, object_key, original_name, mime_type, extension,
                   size_bytes, sha256, visibility, scan_status)
                  VALUES (:owner_id, \'local_private\', :object_key, :original_name, :mime_type,
-                         :extension, :size_bytes, :sha256, \'private\', \'not_required\')'
+                         :extension, :size_bytes, :sha256, \'private\', \'pending\')'
             );
             $statement->execute([
                 'owner_id' => $ownerId,
@@ -199,7 +199,7 @@ final class MediaService
                 'id' => $mediaId,
                 'scan_status' => $result,
             ];
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             if ($this->database->inTransaction()) {
                 $this->database->rollBack();
             }
