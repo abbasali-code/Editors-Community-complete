@@ -13,6 +13,7 @@ final class AnalyticsService
 {
     private const EVENTS = [
         'signup_completed',
+        'portfolio_item_created',
         'employer_application_submitted',
         'order_created',
         'offer_submitted',
