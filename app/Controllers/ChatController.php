@@ -62,16 +62,26 @@ final class ChatController
         $user = AuthGuard::requireUser($this->database);
         $input = $request->json();
         $conversationId = filter_var($input['conversation_id'] ?? null, FILTER_VALIDATE_INT);
-        $body = $input['body'] ?? null;
+        $body = $input['body'] ?? '';
+        $mediaIdsInput = $input['media_file_ids'] ?? [];
 
         if ($conversationId === false || $conversationId < 1) {
             throw new HttpException(422, 'validation_error', 'شناسهٔ گفت‌وگو معتبر نیست.');
         }
-        if (!is_string($body)) {
-            throw new HttpException(422, 'validation_error', 'متن پیام معتبر نیست.');
+        if (!is_string($body) || !is_array($mediaIdsInput)) {
+            throw new HttpException(422, 'validation_error', 'متن پیام یا فهرست فایل‌های پیوست معتبر نیست.');
         }
 
-        $message = $this->chat->sendText($user['id'], $conversationId, $body);
+        $mediaIds = [];
+        foreach ($mediaIdsInput as $mediaIdValue) {
+            $mediaId = filter_var($mediaIdValue, FILTER_VALIDATE_INT);
+            if ($mediaId === false || $mediaId < 1) {
+                throw new HttpException(422, 'validation_error', 'شناسهٔ یکی از فایل‌های پیوست معتبر نیست.');
+            }
+            $mediaIds[] = (int) $mediaId;
+        }
+
+        $message = $this->chat->sendText($user['id'], $conversationId, $body, $mediaIds);
 
         return Response::json(['data' => ['message' => $message]], 201);
     }
