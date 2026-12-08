@@ -97,6 +97,7 @@ return static function (Router $router): void {
     $router->post('/api/v1/orders', static fn (Request $request): Response => $orderController()->create($request));
     $router->get('/api/v1/orders/open', static fn (Request $request): Response => $orderController()->openForEditor($request));
     $router->get('/api/v1/orders/mine', static fn (Request $request): Response => $orderController()->mine($request));
+    $router->post('/api/v1/orders/cancel', static fn (Request $request): Response => $orderController()->cancel($request));
     $router->post('/api/v1/offers', static fn (Request $request): Response => $offerController()->create($request));
     $router->get('/api/v1/offers/mine', static fn (Request $request): Response => $offerController()->mine($request));
     $router->get('/api/v1/offers', static fn (Request $request): Response => $offerController()->forOrder($request));

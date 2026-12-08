@@ -22,7 +22,13 @@ final class ProjectService
         $statement = $this->database->prepare(
             'SELECT p.id, p.public_code, p.order_id, o.title AS order_title,
                     p.employer_id, p.editor_id, p.status, p.agreed_price,
-                    p.currency, p.agreed_duration_days, p.created_at, p.delivered_at
+                    p.currency, p.agreed_duration_days, p.created_at, p.delivered_at,
+                    (SELECT pd.media_file_id FROM project_deliveries AS pd
+                     WHERE pd.project_id = p.id ORDER BY pd.id DESC LIMIT 1) AS delivery_media_id,
+                    (SELECT pd.access_status FROM project_deliveries AS pd
+                     WHERE pd.project_id = p.id ORDER BY pd.id DESC LIMIT 1) AS delivery_access_status,
+                    (SELECT COALESCE(SUM(pr.amount), 0.00) FROM payment_records AS pr
+                     WHERE pr.project_id = p.id AND pr.status = 'approved') AS approved_paid_total
              FROM projects AS p
              INNER JOIN orders AS o ON o.id = p.order_id
              WHERE p.employer_id = :employer_id OR p.editor_id = :editor_id
@@ -93,7 +99,7 @@ final class ProjectService
             $media = $this->database->prepare(
                 'SELECT id FROM media_files
                  WHERE id = :media_id AND owner_id = :owner_id
-                   AND purpose = 'delivery' AND visibility = \'private\'
+                   AND purpose = \'delivery\' AND visibility = \'private\'
                    AND scan_status = \'clean\'
                    AND deleted_at IS NULL
                  LIMIT 1'

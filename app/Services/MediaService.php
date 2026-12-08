@@ -143,7 +143,8 @@ final class MediaService
             throw new HttpException(404, 'media_not_found', 'فایل پیدا نشد.');
         }
 
-        if (!in_array($media['scan_status'], ['clean'], true)) {
+        if ($media['scan_status'] === 'blocked'
+            || ($media['scan_status'] !== 'clean' && $media['requester_role'] !== 'admin')) {
             throw new HttpException(423, 'media_not_ready', 'این فایل تا پایان بررسی در دسترس نیست.');
         }
 

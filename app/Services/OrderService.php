@@ -155,6 +155,63 @@ final class OrderService
         return $statement->fetchAll();
     }
 
+
+    public function cancel(int $employerId, int $orderId): void
+    {
+        try {
+            $this->database->beginTransaction();
+
+            $query = $this->database->prepare(
+                'SELECT id, employer_id, status
+                 FROM orders
+                 WHERE id = :id AND deleted_at IS NULL
+                 FOR UPDATE'
+            );
+            $query->execute(['id' => $orderId]);
+            $order = $query->fetch();
+
+            if (!is_array($order)) {
+                throw new HttpException(404, 'order_not_found', 'سفارش پیدا نشد.');
+            }
+            if ((int) $order['employer_id'] !== $employerId) {
+                throw new HttpException(403, 'order_forbidden', 'این سفارش متعلق به شما نیست.');
+            }
+            if ($order['status'] !== 'open') {
+                throw new HttpException(409, 'order_not_cancellable', 'فقط سفارش باز و بدون پروژهٔ پذیرفته‌شده قابل لغو است.');
+            }
+
+            $this->database->prepare(
+                'UPDATE orders SET status = \'cancelled\'
+                 WHERE id = :id AND status = \'open\''
+            )->execute(['id' => $orderId]);
+
+            $pendingEditors = $this->database->prepare(
+                'SELECT editor_id FROM offers WHERE order_id = :order_id AND status = \'pending\''
+            );
+            $pendingEditors->execute(['order_id' => $orderId]);
+            $notify = $this->database->prepare(
+                'INSERT INTO notifications (user_id, type, title, body, resource_type, resource_id)
+                 VALUES (:user_id, \'order_cancelled\', \'سفارش لغو شد\',
+                         \'کارفرما این سفارش را لغو کرده است.\', \'order\', :resource_id)'
+            );
+            foreach ($pendingEditors->fetchAll(PDO::FETCH_COLUMN) as $editorId) {
+                $notify->execute(['user_id' => (int) $editorId, 'resource_id' => $orderId]);
+            }
+
+            $this->database->prepare(
+                'UPDATE offers SET status = \'rejected\'
+                 WHERE order_id = :order_id AND status = \'pending\''
+            )->execute(['order_id' => $orderId]);
+
+            $this->database->commit();
+        } catch (\\Throwable $exception) {
+            if ($this->database->inTransaction()) {
+                $this->database->rollBack();
+            }
+            throw $exception;
+        }
+    }
+
     /**
      * @param mixed $value
      * @return list<int>

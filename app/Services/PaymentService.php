@@ -23,7 +23,8 @@ final class PaymentService
         $statement = $this->database->prepare(
             'SELECT pr.id, pr.project_id, p.public_code AS project_code, o.title AS order_title,
                     pr.payer_id, u.display_name AS payer_name, pr.payment_type,
-                    pr.amount, pr.currency, pr.status, pr.submitted_at, mf.original_name AS receipt_name
+                    pr.amount, pr.currency, pr.status, pr.submitted_at,
+                    pr.receipt_media_id, mf.original_name AS receipt_name
              FROM payment_records AS pr
              INNER JOIN projects AS p ON p.id = pr.project_id
              INNER JOIN orders AS o ON o.id = p.order_id
@@ -85,7 +86,7 @@ final class PaymentService
             $mediaQuery = $this->database->prepare(
                 'SELECT id FROM media_files
                  WHERE id = :media_id AND owner_id = :owner_id
-                   AND purpose = 'payment_receipt' AND visibility = \'private\'
+                   AND purpose = \'payment_receipt\' AND visibility = \'private\'
                    AND scan_status = \'clean\'
                    AND deleted_at IS NULL
                  LIMIT 1'

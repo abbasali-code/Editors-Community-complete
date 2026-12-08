@@ -247,6 +247,22 @@ $unrelatedOrders = $orderService->openForEditor($unrelatedEditor['id']);
 $assert(count($matchingOrders) === 1, 'Matching editor must see the order.');
 $assert(count($unrelatedOrders) === 0, 'Unrelated editor must not see the order.');
 
+$cancelOrder = $orderService->create($employer['id'], [
+    'title' => 'Integration test cancellable order',
+    'description' => 'A sample order used to verify safe employer cancellation.',
+    'budget_min' => '1000.00',
+    'profession_ids' => [$thumbnailId],
+]);
+$orderService->cancel($employer['id'], $cancelOrder['id']);
+$cancelledOrderQuery = $database->prepare('SELECT status FROM orders WHERE id = :id');
+$cancelledOrderQuery->execute(['id' => $cancelOrder['id']]);
+$assert($cancelledOrderQuery->fetchColumn() === 'cancelled', 'Employer cancellation must keep an auditable cancelled order.');
+$expectHttp(
+    static fn () => $orderService->cancel($employer['id'], $cancelOrder['id']),
+    409,
+    'An already cancelled order must not be cancelled twice.'
+);
+
 $offerOne = $offerService->create($editorOne['id'], [
     'order_id' => $order['id'],
     'price' => '2500.00',

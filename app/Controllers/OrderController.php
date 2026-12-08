@@ -44,4 +44,17 @@ final class OrderController
 
         return Response::json(['data' => ['orders' => $orders]]);
     }
+    public function cancel(Request $request): Response
+    {
+        $employer = AuthGuard::requireRole($this->database, 'employer');
+        $orderId = filter_var($request->json()['order_id'] ?? null, FILTER_VALIDATE_INT);
+        if ($orderId === false || $orderId < 1) {
+            throw new \\App\\Core\\HttpException(422, 'validation_error', 'شناسهٔ سفارش معتبر نیست.');
+        }
+
+        $this->orders->cancel($employer['id'], (int) $orderId);
+
+        return Response::json(['data' => ['cancelled' => true]]);
+    }
+
 }
