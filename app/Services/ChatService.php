@@ -67,20 +67,64 @@ final class ChatService
         $statement->bindValue(':limit', $limit, PDO::PARAM_INT);
         $statement->execute();
 
-        $rows = $statement->fetchAll();
+        $rows = array_reverse($statement->fetchAll());
+        if ($rows === []) {
+            return [];
+        }
 
-        return array_reverse($rows);
+        $messageIds = array_map(static fn (array $row): int => (int) $row['id'], $rows);
+        $placeholders = implode(',', array_fill(0, count($messageIds), '?'));
+        $attachmentsQuery = $this->database->prepare(
+            "SELECT ma.message_id, mf.id, mf.original_name, mf.mime_type,
+                    mf.extension, mf.size_bytes
+             FROM message_attachments AS ma
+             INNER JOIN media_files AS mf ON mf.id = ma.media_file_id
+             WHERE ma.message_id IN ($placeholders) AND mf.deleted_at IS NULL
+             ORDER BY ma.message_id ASC, ma.media_file_id ASC"
+        );
+        $attachmentsQuery->execute($messageIds);
+
+        $attachmentsByMessage = [];
+        foreach ($attachmentsQuery->fetchAll() as $attachment) {
+            $messageId = (int) $attachment['message_id'];
+            $attachmentsByMessage[$messageId] ??= [];
+            $attachmentsByMessage[$messageId][] = [
+                'id' => (int) $attachment['id'],
+                'original_name' => (string) $attachment['original_name'],
+                'mime_type' => (string) $attachment['mime_type'],
+                'extension' => (string) $attachment['extension'],
+                'size_bytes' => (int) $attachment['size_bytes'],
+            ];
+        }
+
+        foreach ($rows as &$row) {
+            $row['attachments'] = $attachmentsByMessage[(int) $row['id']] ?? [];
+        }
+        unset($row);
+
+        return $rows;
     }
 
     /**
      * @return array{id:int,conversation_id:int,sender_id:int,created_at:string}
      */
-    public function sendText(int $userId, int $conversationId, string $body): array
+    /**
+     * @param list<int> $mediaIds
+     * @return array{id:int,conversation_id:int,sender_id:int,created_at:string}
+     */
+    public function sendText(int $userId, int $conversationId, string $body, array $mediaIds = []): array
     {
         $body = trim($body);
-        if ($body === '' || mb_strlen($body) > 4000) {
-            throw new HttpException(422, 'validation_error', 'متن پیام باید بین ۱ تا ۴۰۰۰ نویسه باشد.', [
-                'body' => 'invalid_length',
+        $mediaIds = array_values(array_unique($mediaIds));
+
+        if (($body === '' && $mediaIds === []) || mb_strlen($body) > 4000) {
+            throw new HttpException(422, 'validation_error', 'پیام باید متن یا دست‌کم یک فایل پیوست داشته باشد.', [
+                'body' => 'empty_message',
+            ]);
+        }
+        if (count($mediaIds) > 5 || count($mediaIds) !== count(array_unique($mediaIds))) {
+            throw new HttpException(422, 'validation_error', 'حداکثر پنج فایل متفاوت را می‌توانید به پیام پیوست کنید.', [
+                'media_file_ids' => 'invalid_count',
             ]);
         }
 
@@ -89,16 +133,47 @@ final class ChatService
 
             $this->assertParticipant($userId, $conversationId, true);
 
+            if ($mediaIds !== []) {
+                $placeholders = implode(',', array_fill(0, count($mediaIds), '?'));
+                $mediaQuery = $this->database->prepare(
+                    "SELECT id FROM media_files
+                     WHERE owner_id = ? AND visibility = 'private'
+                       AND scan_status IN ('clean', 'not_required')
+                       AND deleted_at IS NULL AND id IN ($placeholders)"
+                );
+                $mediaQuery->execute(array_merge([$userId], $mediaIds));
+                $availableMediaIds = array_map('intval', $mediaQuery->fetchAll(PDO::FETCH_COLUMN));
+
+                if (count($availableMediaIds) !== count($mediaIds)) {
+                    throw new HttpException(422, 'invalid_message_attachment', 'یکی از فایل‌های پیوست متعلق به شما نیست یا در دسترس نیست.');
+                }
+            }
+
+            $messageType = $body === '' ? 'file' : 'text';
             $insert = $this->database->prepare(
                 'INSERT INTO messages (conversation_id, sender_id, message_type, body)
-                 VALUES (:conversation_id, :sender_id, \'text\', :body)'
+                 VALUES (:conversation_id, :sender_id, :message_type, :body)'
             );
             $insert->execute([
                 'conversation_id' => $conversationId,
                 'sender_id' => $userId,
-                'body' => $body,
+                'message_type' => $messageType,
+                'body' => $body === '' ? null : $body,
             ]);
             $messageId = (int) $this->database->lastInsertId();
+
+            if ($mediaIds !== []) {
+                $attachmentInsert = $this->database->prepare(
+                    'INSERT INTO message_attachments (message_id, media_file_id)
+                     VALUES (:message_id, :media_file_id)'
+                );
+                foreach ($mediaIds as $mediaId) {
+                    $attachmentInsert->execute([
+                        'message_id' => $messageId,
+                        'media_file_id' => $mediaId,
+                    ]);
+                }
+            }
 
             $this->database->prepare(
                 'UPDATE conversations SET updated_at = UTC_TIMESTAMP() WHERE id = :id'
