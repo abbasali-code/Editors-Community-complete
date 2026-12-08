@@ -58,6 +58,11 @@ State-changing requests must include the current `X-CSRF-Token` obtained from `G
 | POST | `/api/v1/projects/dispute` | Project participant opens a dispute |
 | POST | `/api/v1/payments/receipt` | Employer submits a manual payment receipt media record |
 | POST | `/api/v1/admin/payments/review` | Admin approves or rejects a submitted receipt |
+| GET | `/api/v1/admin/employer-applications` | Admin lists employer applications |
+| POST | `/api/v1/admin/employer-applications/review` | Admin approves or rejects an employer application |
+| GET | `/api/v1/notifications` | List notifications for the current user |
+| POST | `/api/v1/notifications/read` | Mark one owned notification as read |
+| POST | `/api/v1/notifications/read-all` | Mark all current-user notifications as read |
 
 The implemented endpoints form the first account and order-workflow slice. Other modules are still planned.
 
