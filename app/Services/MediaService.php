@@ -73,7 +73,7 @@ final class MediaService
     {
         $statement = $this->database->prepare(
             'SELECT m.id, m.owner_id, m.storage_disk, m.object_key, m.original_name,
-                    m.mime_type, m.size_bytes, m.visibility, m.deleted_at,
+                    m.mime_type, m.size_bytes, m.visibility, m.scan_status, m.deleted_at,
                     u.role AS requester_role
              FROM media_files AS m
              INNER JOIN users AS u ON u.id = :requester_id
@@ -88,6 +88,10 @@ final class MediaService
 
         if (!is_array($media) || $media['deleted_at'] !== null) {
             throw new HttpException(404, 'media_not_found', 'فایل پیدا نشد.');
+        }
+
+        if (!in_array($media['scan_status'], ['clean', 'not_required'], true)) {
+            throw new HttpException(423, 'media_not_ready', 'این فایل تا پایان بررسی در دسترس نیست.');
         }
 
         $allowed = $media['visibility'] === 'public'
