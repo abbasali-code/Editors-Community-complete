@@ -54,6 +54,22 @@ final class Response
         return new self(200, '', $headers, $filePath);
     }
 
+    public static function inlineImage(string $filePath, string $mimeType): self
+    {
+        $allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+        if (!in_array($mimeType, $allowedTypes, true) || !is_file($filePath) || !is_readable($filePath)) {
+            throw new \\InvalidArgumentException('Unsupported public image response.');
+        }
+
+        return new self(200, '', [
+            'Content-Type' => $mimeType,
+            'Content-Length' => (string) (filesize($filePath) ?: 0),
+            'Content-Disposition' => 'inline',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'; sandbox",
+        ], $filePath);
+    }
+
     public function statusCode(): int
     {
         return $this->status;
