@@ -75,6 +75,18 @@ final class MediaController
         ]);
     }
 
+    public function publicImage(Request $request): Response
+    {
+        $mediaId = filter_var($request->query()['id'] ?? null, FILTER_VALIDATE_INT);
+        if ($mediaId === false || $mediaId < 1) {
+            throw new HttpException(422, 'validation_error', 'شناسهٔ تصویر معتبر نیست.');
+        }
+
+        $image = $this->media->getPublicImage($mediaId);
+
+        return Response::inlineImage($image['path'], $image['mime_type']);
+    }
+
     public function download(Request $request): Response
     {
         $user = AuthGuard::requireUser($this->database);
