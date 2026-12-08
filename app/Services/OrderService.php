@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\HttpException;
+use App\Support\Decimal;
 use PDO;
 use PDOException;
 
@@ -32,7 +33,7 @@ final class OrderService
             ]);
         }
 
-        if ($budgetMin !== null && $budgetMax !== null && $this->compareMoney($budgetMax, $budgetMin) < 0) {
+        if ($budgetMin !== null && $budgetMax !== null && Decimal::compare($budgetMax, $budgetMin) < 0) {
             throw new HttpException(422, 'validation_error', 'حداکثر بودجه نمی‌تواند کمتر از حداقل بودجه باشد.', [
                 'budget_max' => 'less_than_minimum',
             ]);
@@ -219,28 +220,6 @@ final class OrderService
         }
 
         return $value;
-    }
-
-    private function compareMoney(string $left, string $right): int
-    {
-        [$leftWhole, $leftFraction] = array_pad(explode('.', $left, 2), 2, '');
-        [$rightWhole, $rightFraction] = array_pad(explode('.', $right, 2), 2, '');
-
-        $leftWhole = ltrim($leftWhole, '0') ?: '0';
-        $rightWhole = ltrim($rightWhole, '0') ?: '0';
-        $leftFraction = str_pad($leftFraction, 2, '0');
-        $rightFraction = str_pad($rightFraction, 2, '0');
-
-        if (strlen($leftWhole) !== strlen($rightWhole)) {
-            return strlen($leftWhole) <=> strlen($rightWhole);
-        }
-
-        $wholeComparison = strcmp($leftWhole, $rightWhole);
-        if ($wholeComparison !== 0) {
-            return $wholeComparison <=> 0;
-        }
-
-        return strcmp($leftFraction, $rightFraction) <=> 0;
     }
 
     private function money(mixed $value, string $field): ?string
