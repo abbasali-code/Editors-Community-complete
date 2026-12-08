@@ -52,3 +52,27 @@
 ## استقرار
 
 راهنمای نصب نهایی پس از تکمیل زیرساخت و تأیید مشخصات هاست نوشته می‌شود. هیچ رمز دیتابیس، کلید API یا مشخصات FTP/SFTP نباید در Git ذخیره شود.
+
+
+## Backend implementation status
+
+Implemented in this repository:
+- PHP 8.4 front controller, versioned JSON API, PDO and MySQL schema.
+- Session authentication, CSRF protection, role and ownership checks.
+- Editor registration, employer application approval and profile/profession management.
+- Profession-filtered orders, offers and transactional assignment.
+- Project lifecycle, chat messaging and purpose-scoped private media.
+- Manual receipt review, locked final delivery, notifications and audit events.
+- Private media quarantine and separate public portfolio-image delivery.
+- Portfolio management, profession leaderboards and privacy-conscious analytics.
+- CLI-only first administrator bootstrap.
+
+Not yet complete:
+- Full production frontend for all user roles.
+- Academy course/application workflow.
+- External download-host/SFTP storage adapter.
+- Automated antivirus integration (uploads remain quarantined until reviewed).
+- SEP/Bank Saman live payment gateway.
+- End-to-end browser tests and deployment verification on the target cPanel account.
+
+The MySQL schema and APIs are versioned in this repository. Do not treat this implementation as production-ready until the remaining items and target-host checks are complete.
