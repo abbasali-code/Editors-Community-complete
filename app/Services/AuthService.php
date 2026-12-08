@@ -172,6 +172,12 @@ final class AuthService
 
             $this->database->commit();
 
+            $analytics = new AnalyticsService($this->database);
+            $analytics->record('signup_completed', $userId, ['source' => $role]);
+            if ($role === 'employer') {
+                $analytics->record('employer_application_submitted', $userId, ['source' => 'signup']);
+            }
+
             return [
                 'id' => $userId,
                 'username' => $username,
