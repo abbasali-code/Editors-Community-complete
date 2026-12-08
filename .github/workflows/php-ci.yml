@@ -1,4 +1,4 @@
-name: PHP CI
+name: PHP and MySQL CI
 
 on:
   push:
@@ -9,6 +9,20 @@ on:
 jobs:
   quality:
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: editors_community
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -25,6 +39,15 @@ jobs:
 
       - name: Lint PHP files
         run: composer lint
+
+      - name: Import MySQL schema
+        run: mysql --host=127.0.0.1 --port=3306 --user=root --password=root editors_community < database/schema.sql
+
+      - name: Verify database tables
+        run: |
+          TABLE_COUNT=$(mysql --host=127.0.0.1 --port=3306 --user=root --password=root --batch --skip-column-names editors_community -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'editors_community'")
+          test "$TABLE_COUNT" -eq 28
+          echo "Imported $TABLE_COUNT tables successfully."
 
       - name: Run smoke tests
         run: composer test
