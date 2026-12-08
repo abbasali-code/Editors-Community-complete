@@ -137,7 +137,7 @@ final class ChatService
                 $placeholders = implode(',', array_fill(0, count($mediaIds), '?'));
                 $mediaQuery = $this->database->prepare(
                     "SELECT id FROM media_files
-                     WHERE owner_id = ? AND visibility = 'private'
+                     WHERE owner_id = ? AND purpose = 'chat' AND visibility = 'private'
                        AND scan_status = 'clean'
                        AND deleted_at IS NULL AND id IN ($placeholders)"
                 );
