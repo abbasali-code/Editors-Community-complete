@@ -11,6 +11,8 @@ use App\Controllers\AnalyticsController;
 use App\Controllers\AuthController;
 use App\Core\AuthGuard;
 use App\Services\AnalyticsService;
+use App\Services\ProfileService;
+use App\Services\LeaderboardService;
 use App\Services\AuthService;
 
 $failures = [];
@@ -32,6 +34,8 @@ $assert(class_exists(AuthController::class), 'AuthController must autoload.');
 $assert(class_exists(AuthGuard::class), 'AuthGuard must autoload.');
 $assert(class_exists(AnalyticsService::class), 'AnalyticsService must autoload.');
 $assert(class_exists(AnalyticsController::class), 'AnalyticsController must autoload.');
+$assert(class_exists(ProfileService::class), 'ProfileService must autoload.');
+$assert(class_exists(LeaderboardService::class), 'LeaderboardService must autoload.');
 
 $router = new Router();
 $router->get('/_smoke', static fn (Request $request): Response => Response::json([
