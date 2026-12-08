@@ -58,7 +58,7 @@ final class Response
     {
         $allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
         if (!in_array($mimeType, $allowedTypes, true) || !is_file($filePath) || !is_readable($filePath)) {
-            throw new \\InvalidArgumentException('Unsupported public image response.');
+            throw new \InvalidArgumentException('Unsupported public image response.');
         }
 
         return new self(200, '', [
