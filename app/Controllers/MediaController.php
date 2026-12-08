@@ -38,6 +38,15 @@ final class MediaController
         return Response::json(['data' => ['media' => $media]], 201);
     }
 
+    public function pending(Request $request): Response
+    {
+        AuthGuard::requireAdmin($this->database);
+
+        return Response::json([
+            'data' => ['media' => $this->media->pendingForReview()],
+        ]);
+    }
+
     public function review(Request $request): Response
     {
         $admin = AuthGuard::requireAdmin($this->database);
