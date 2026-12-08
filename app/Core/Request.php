@@ -66,7 +66,7 @@ final class Request
 
     public function header(string $name): ?string
     {
-        return $this->headers[strtolower($name)];
+        return $this->headers[strtolower($name)] ?? null;
     }
 
     /**
