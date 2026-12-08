@@ -82,7 +82,9 @@ final class ProfileService
     public function update(int $userId, array $input): array
     {
         $displayName = $this->requiredString($input, 'display_name', 2, 100);
+        $emailProvided = array_key_exists('email', $input);
         $email = $input['email'] ?? null;
+        $phoneProvided = array_key_exists('phone', $input);
         $phone = $input['phone'] ?? null;
 
         if ($email !== null && !is_string($email)) {
@@ -114,13 +116,27 @@ final class ProfileService
             $this->database->beginTransaction();
 
             $roleQuery = $this->database->prepare(
-                'SELECT role FROM users WHERE id = :id AND status = \'active\' AND deleted_at IS NULL FOR UPDATE'
+                'SELECT role, email, phone
+                 FROM users
+                 WHERE id = :id AND status = \'active\' AND deleted_at IS NULL
+                 FOR UPDATE'
             );
             $roleQuery->execute(['id' => $userId]);
-            $role = $roleQuery->fetchColumn();
+            $userRow = $roleQuery->fetch();
 
-            if (!is_string($role)) {
+            if (!is_array($userRow)) {
                 throw new HttpException(404, 'user_not_found', 'حساب کاربری پیدا نشد.');
+            }
+
+            $role = (string) $userRow['role'];
+            if (!$emailProvided) {
+                $email = $userRow['email'];
+            } elseif ($email !== $userRow['email']) {
+                throw new HttpException(409, 'email_change_requires_verification', 'تغییر ایمیل تا زمان فعال‌شدن فرایند تأیید ایمیل در دسترس نیست.');
+            }
+
+            if (!$phoneProvided) {
+                $phone = $userRow['phone'];
             }
 
             $userUpdate = $this->database->prepare(
@@ -138,7 +154,7 @@ final class ProfileService
             if ($role === 'editor') {
                 $bio = $input['bio'] ?? null;
                 $city = $input['city'] ?? null;
-                $available = $input['is_available'] ?? true;
+                $available = $input['is_available'] ?? null;
 
                 if ($bio !== null && !is_string($bio)) {
                     throw new HttpException(422, 'validation_error', 'معرفی کوتاه معتبر نیست.');
@@ -146,7 +162,7 @@ final class ProfileService
                 if ($city !== null && !is_string($city)) {
                     throw new HttpException(422, 'validation_error', 'شهر معتبر نیست.');
                 }
-                if (!is_bool($available)) {
+                if ($available !== null && !is_bool($available)) {
                     throw new HttpException(422, 'validation_error', 'وضعیت همکاری معتبر نیست.');
                 }
 
@@ -161,13 +177,15 @@ final class ProfileService
 
                 $profileUpdate = $this->database->prepare(
                     'UPDATE editor_profiles
-                     SET bio = :bio, city = :city, is_available = :is_available
+                     SET bio = COALESCE(:bio, bio),
+                         city = COALESCE(:city, city),
+                         is_available = COALESCE(:is_available, is_available)
                      WHERE user_id = :user_id'
                 );
                 $profileUpdate->execute([
                     'bio' => $bio,
                     'city' => $city,
-                    'is_available' => $available ? 1 : 0,
+                    'is_available' => $available === null ? null : ($available ? 1 : 0),
                     'user_id' => $userId,
                 ]);
             } elseif ($role === 'employer') {
@@ -202,7 +220,7 @@ final class ProfileService
                          city = COALESCE(:city, city),
                          contact_channel = COALESCE(:contact_channel, contact_channel),
                          contact_value = COALESCE(:contact_value, contact_value),
-                         website_url = :website_url
+                         website_url = COALESCE(:website_url, website_url)
                      WHERE user_id = :user_id'
                 );
                 $profileUpdate->execute([
