@@ -100,7 +100,10 @@ final class MediaService
             throw new HttpException(423, 'media_not_ready', 'این فایل تا پایان بررسی در دسترس نیست.');
         }
 
-        $allowed = $media['visibility'] === 'public'
+        $allowed = (
+                $media['visibility'] === 'public'
+                && $media['purpose'] === 'portfolio'
+            )
             || (int) $media['owner_id'] === $userId
             || $media['requester_role'] === 'admin';
 
@@ -243,16 +246,20 @@ final class MediaService
                     SELECT 1
                     FROM message_attachments AS ma
                     INNER JOIN messages AS msg ON msg.id = ma.message_id
+                    INNER JOIN media_files AS chat_media ON chat_media.id = ma.media_file_id
                     INNER JOIN conversation_participants AS cp
                         ON cp.conversation_id = msg.conversation_id
                     WHERE ma.media_file_id = :media_id_chat AND cp.user_id = :user_id_chat
+                      AND chat_media.purpose = 'chat'
                       AND msg.deleted_at IS NULL
                 ) AS chat_access,
                 EXISTS(
                     SELECT 1
                     FROM project_deliveries AS pd
                     INNER JOIN projects AS p ON p.id = pd.project_id
+                    INNER JOIN media_files AS delivery_media ON delivery_media.id = pd.media_file_id
                     WHERE pd.media_file_id = :media_id_delivery
+                      AND delivery_media.purpose = 'delivery'
                       AND (
                         p.editor_id = :user_id_editor
                         OR (p.employer_id = :user_id_employer AND pd.access_status = \'released\')
