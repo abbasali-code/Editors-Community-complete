@@ -37,6 +37,7 @@ State-changing requests must include the current `X-CSRF-Token` obtained from `G
 | POST | `/api/v1/session/logout` | Destroy current session |
 | POST | `/api/v1/auth/register` | Register editor or submit employer application |
 | POST | `/api/v1/auth/login` | Sign in with username/email and password |
+| GET | `/api/v1/admin/analytics/overview` | Admin-only aggregate analytics; optional `from` and `to` dates (`YYYY-MM-DD`) |
 
 These endpoints are the initial foundation only. The remaining endpoint families below are design targets, not implemented routes yet.
 
@@ -52,6 +53,6 @@ These endpoints are the initial foundation only. The remaining endpoint families
 - `/conversations`, `/conversations/{id}/messages`
 - `/media/{id}/content`
 - `/portfolio`, `/academy/courses`, `/academy/applications`
-- `/admin/*`, `/admin/analytics/*`
+- Additional `/admin/*` administration endpoints
 
 All identifiers require authorization and ownership checks. Knowing a record ID is never sufficient permission.
