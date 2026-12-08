@@ -9,8 +9,12 @@ use App\Core\Env;
 use App\Core\HttpException;
 use App\Core\Request;
 use App\Services\AuthService;
+use App\Services\ChatService;
 use App\Services\OfferService;
 use App\Services\OrderService;
+use App\Services\PaymentService;
+use App\Services\ProjectService;
+use App\Support\Decimal;
 
 Env::load(dirname(__DIR__) . '/.env');
 
@@ -244,6 +248,116 @@ $notificationQuery = $database->prepare(
 $notificationQuery->execute(['project_id' => $project['project_id']]);
 $assert((int) $notificationQuery->fetchColumn() >= 1, 'Editor must receive a project assignment notification.');
 
+// Chat is available only to actual conversation participants.
+$chat = new ChatService($database);
+$sentMessage = $chat->sendText($employer['id'], $conversationId, 'Integration test message.');
+$assert($sentMessage['id'] > 0, 'Conversation participant must be able to send a message.');
+$editorMessages = $chat->messages($editorOne['id'], $conversationId);
+$assert(count($editorMessages) === 1, 'Other conversation participant must be able to read the message.');
+$expectHttp(
+    static fn () => $chat->messages($unrelatedEditor['id'], $conversationId),
+    403,
+    'Non-participants must not read conversation messages.'
+);
+$chat->markRead($editorOne['id'], $conversationId);
+
+// Prepare a test-only administrator and private media records.
+$adminStatement = $database->prepare(
+    'INSERT INTO users (username, display_name, password_hash, role, status)
+     VALUES (:username, :display_name, :password_hash, \'admin\', \'active\')'
+);
+$adminStatement->execute([
+    'username' => 'it_' . $unique . '_admin',
+    'display_name' => 'Integration Admin',
+    'password_hash' => password_hash($password, PASSWORD_DEFAULT),
+]);
+$adminId = (int) $database->lastInsertId();
+
+$createPrivateMedia = static function (int $ownerId, string $suffix) use ($database, $unique): int {
+    $statement = $database->prepare(
+        'INSERT INTO media_files
+         (owner_id, storage_disk, object_key, original_name, mime_type, extension,
+          size_bytes, visibility, scan_status)
+         VALUES (:owner_id, \'local_private\', :object_key, :original_name,
+                 \'application/pdf\', \'pdf\', 256, \'private\', \'not_required\')'
+    );
+    $statement->execute([
+        'owner_id' => $ownerId,
+        'object_key' => 'integration/' . $unique . '/' . $suffix . '.pdf',
+        'original_name' => $suffix . '.pdf',
+    ]);
+
+    return (int) $database->lastInsertId();
+};
+
+$deliveryMediaId = $createPrivateMedia($editorOne['id'], 'delivery');
+$receiptOneMediaId = $createPrivateMedia($employer['id'], 'receipt-one');
+$receiptTwoMediaId = $createPrivateMedia($employer['id'], 'receipt-two');
+
+$projects = new ProjectService($database);
+$payments = new PaymentService($database);
+
+$projects->start($editorOne['id'], $project['project_id']);
+$delivery = $projects->submitDelivery(
+    $editorOne['id'],
+    $project['project_id'],
+    $deliveryMediaId,
+    'Final delivery from integration test.'
+);
+$assert($delivery['status'] === 'locked', 'New delivery must start locked.');
+
+$expectHttp(
+    static fn () => $projects->complete($employer['id'], $project['project_id']),
+    409,
+    'Employer must not complete a project while delivery is locked.'
+);
+
+$partialPayment = $payments->submitManualReceipt(
+    $employer['id'],
+    $project['project_id'],
+    '1000.00',
+    $receiptOneMediaId,
+    'deposit'
+);
+$partialReview = $payments->review($adminId, $partialPayment['id'], 'approved', 'Partial receipt verified.');
+$assert($partialReview['delivery_released'] === false, 'Partial approved payment must not release the final delivery.');
+
+$deliveryStatusQuery = $database->prepare(
+    'SELECT access_status FROM project_deliveries WHERE id = :delivery_id'
+);
+$deliveryStatusQuery->execute(['delivery_id' => $delivery['id']]);
+$assert($deliveryStatusQuery->fetchColumn() === 'locked', 'Delivery must remain locked after a partial payment.');
+
+$finalPayment = $payments->submitManualReceipt(
+    $employer['id'],
+    $project['project_id'],
+    '1500.00',
+    $receiptTwoMediaId,
+    'final'
+);
+$finalReview = $payments->review($adminId, $finalPayment['id'], 'approved', 'Remaining amount verified.');
+$assert($finalReview['delivery_released'] === true, 'Fully approved payment total must release the final delivery.');
+
+$deliveryStatusQuery->execute(['delivery_id' => $delivery['id']]);
+$assert($deliveryStatusQuery->fetchColumn() === 'released', 'Delivery must be released after full payment approval.');
+
+$projects->complete($employer['id'], $project['project_id']);
+$completedStatus = $database->prepare('SELECT status FROM projects WHERE id = :id');
+$completedStatus->execute(['id' => $project['project_id']]);
+$assert($completedStatus->fetchColumn() === 'completed', 'Employer must be able to complete a fully paid project.');
+
+$completedCount = $database->prepare(
+    'SELECT completed_projects FROM editor_profiles WHERE user_id = :editor_id'
+);
+$completedCount->execute(['editor_id' => $editorOne['id']]);
+$assert((int) $completedCount->fetchColumn() === 1, 'Editor completed-project counter must be incremented.');
+
+$auditCount = $database->prepare(
+    'SELECT COUNT(*) FROM admin_audit_logs WHERE admin_id = :admin_id AND target_type = \'payment\''
+);
+$auditCount->execute(['admin_id' => $adminId]);
+$assert((int) $auditCount->fetchColumn() === 2, 'Payment decisions must be recorded in admin audit logs.');
+
 $analyticsQuery = $database->prepare(
     'SELECT COUNT(*) FROM analytics_events WHERE actor_id = :actor_id AND event_name = \'order_created\''
 );
@@ -251,11 +365,8 @@ $analyticsQuery->execute(['actor_id' => $employer['id']]);
 $assert((int) $analyticsQuery->fetchColumn() >= 1, 'Order creation must produce an allowlisted analytics event.');
 
 // Exercise exact decimal comparison at the upper supported precision.
-$orderReflection = new ReflectionClass(OrderService::class);
-$orderWithoutConstructor = $orderReflection->newInstanceWithoutConstructor();
-$compareMethod = $orderReflection->getMethod('compareMoney');
-$comparison = $compareMethod->invoke($orderWithoutConstructor, '9999999999999.99', '9999999999999.98');
-$assert(is_int($comparison) && $comparison > 0, 'Money comparison must preserve cent precision at maximum magnitude.');
+$comparison = Decimal::compare('9999999999999.99', '9999999999999.98');
+$assert($comparison > 0, 'Money comparison must preserve cent precision at maximum magnitude.');
 
 if ($failures !== []) {
     fwrite(STDERR, implode(PHP_EOL, $failures) . PHP_EOL);
