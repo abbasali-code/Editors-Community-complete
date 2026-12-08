@@ -30,17 +30,22 @@ final class MediaService
      * @param array<string, mixed> $upload
      * @return array{id:int,original_name:string,mime_type:string,extension:string,size_bytes:int,visibility:string}
      */
-    public function uploadPrivate(int $ownerId, array $upload): array
+    public function uploadPrivate(int $ownerId, array $upload, string $purpose = 'general'): array
     {
+        $allowedPurposes = ['general', 'portfolio', 'chat', 'order_reference', 'payment_receipt', 'delivery'];
+        if (!in_array($purpose, $allowedPurposes, true)) {
+            throw new HttpException(422, 'invalid_media_purpose', 'نوع کاربرد فایل معتبر نیست.');
+        }
+
         $stored = $this->storage->store($upload, $this->maxUploadBytes);
 
         try {
             $statement = $this->database->prepare(
                 'INSERT INTO media_files
                  (owner_id, storage_disk, object_key, original_name, mime_type, extension,
-                  size_bytes, sha256, visibility, scan_status)
+                  size_bytes, sha256, visibility, purpose, scan_status)
                  VALUES (:owner_id, \'local_private\', :object_key, :original_name, :mime_type,
-                         :extension, :size_bytes, :sha256, \'private\', \'pending\')'
+                         :extension, :size_bytes, :sha256, \'private\', :purpose, \'pending\')'
             );
             $statement->execute([
                 'owner_id' => $ownerId,
@@ -50,6 +55,7 @@ final class MediaService
                 'extension' => $stored['extension'],
                 'size_bytes' => $stored['size_bytes'],
                 'sha256' => $stored['sha256'],
+                'purpose' => $purpose,
             ]);
 
             return [
@@ -73,7 +79,7 @@ final class MediaService
     {
         $statement = $this->database->prepare(
             'SELECT m.id, m.owner_id, m.storage_disk, m.object_key, m.original_name,
-                    m.mime_type, m.size_bytes, m.visibility, m.scan_status, m.deleted_at,
+                    m.mime_type, m.size_bytes, m.visibility, m.purpose, m.scan_status, m.deleted_at,
                     u.role AS requester_role
              FROM media_files AS m
              INNER JOIN users AS u ON u.id = :requester_id
