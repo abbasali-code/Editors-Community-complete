@@ -73,6 +73,53 @@ final class MediaService
     }
 
     /**
+     * Public portfolio media only. No session is needed; all other media stays private.
+     *
+     * @return array{path:string,mime_type:string,size_bytes:int}
+     */
+    public function getPublicImage(int $mediaId): array
+    {
+        $statement = $this->database->prepare(
+            'SELECT storage_disk, object_key, mime_type, size_bytes
+             FROM media_files
+             WHERE id = :id
+               AND visibility = \'public\'
+               AND purpose = \'portfolio\'
+               AND scan_status = \'clean\'
+               AND deleted_at IS NULL
+             LIMIT 1'
+        );
+        $statement->execute(['id' => $mediaId]);
+        $media = $statement->fetch();
+
+        if (!is_array($media)) {
+            throw new HttpException(404, 'public_media_not_found', 'تصویر عمومی پیدا نشد.');
+        }
+        if (!in_array($media['mime_type'], ['image/jpeg', 'image/png', 'image/webp'], true)) {
+            throw new HttpException(415, 'public_media_type_forbidden', 'این نوع رسانه برای نمایش عمومی مجاز نیست.');
+        }
+        if ($media['storage_disk'] !== 'local_private') {
+            throw new HttpException(501, 'storage_driver_unavailable', 'روش ذخیره‌سازی این تصویر در دسترس نیست.');
+        }
+
+        try {
+            $path = $this->storage->pathForKey((string) $media['object_key']);
+        } catch (RuntimeException) {
+            throw new HttpException(404, 'public_media_not_found', 'تصویر عمومی پیدا نشد.');
+        }
+
+        if (!is_file($path) || !is_readable($path)) {
+            throw new HttpException(404, 'public_media_not_found', 'تصویر عمومی پیدا نشد.');
+        }
+
+        return [
+            'path' => $path,
+            'mime_type' => (string) $media['mime_type'],
+            'size_bytes' => (int) $media['size_bytes'],
+        ];
+    }
+
+    /**
      * @return array{path:string,original_name:string,mime_type:string,size_bytes:int}
      */
     public function getDownload(int $userId, int $mediaId): array
