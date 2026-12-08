@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\AuthGuard;
+use App\Core\HttpException;
 use App\Core\Request;
 use App\Core\Response;
 use App\Services\OrderService;
@@ -49,7 +50,7 @@ final class OrderController
         $employer = AuthGuard::requireRole($this->database, 'employer');
         $orderId = filter_var($request->json()['order_id'] ?? null, FILTER_VALIDATE_INT);
         if ($orderId === false || $orderId < 1) {
-            throw new \\App\\Core\\HttpException(422, 'validation_error', 'شناسهٔ سفارش معتبر نیست.');
+            throw new HttpException(422, 'validation_error', 'شناسهٔ سفارش معتبر نیست.');
         }
 
         $this->orders->cancel($employer['id'], (int) $orderId);
