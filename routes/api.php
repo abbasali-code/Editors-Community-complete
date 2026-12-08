@@ -99,6 +99,7 @@ return static function (Router $router): void {
     $router->post('/api/v1/projects/dispute', static fn (Request $request): Response => $projectController()->dispute($request));
 
     $router->post('/api/v1/payments/receipt', static fn (Request $request): Response => $paymentController()->submitReceipt($request));
+    $router->get('/api/v1/admin/payments/pending', static fn (Request $request): Response => $paymentController()->pending($request));
     $router->post('/api/v1/admin/payments/review', static fn (Request $request): Response => $paymentController()->review($request));
     $router->get('/api/v1/admin/employer-applications', static fn (Request $request): Response => $adminController()->employerApplications($request));
     $router->post('/api/v1/admin/employer-applications/review', static fn (Request $request): Response => $adminController()->reviewEmployerApplication($request));
@@ -108,6 +109,7 @@ return static function (Router $router): void {
     $router->post('/api/v1/notifications/read-all', static fn (Request $request): Response => $notificationController()->markAllRead($request));
 
     $router->post('/api/v1/media/upload', static fn (Request $request): Response => $mediaController()->upload($request));
+    $router->get('/api/v1/admin/media/pending', static fn (Request $request): Response => $mediaController()->pending($request));
     $router->post('/api/v1/admin/media/review', static fn (Request $request): Response => $mediaController()->review($request));
     $router->get('/api/v1/media/download', static fn (Request $request): Response => $mediaController()->download($request));
 };
