@@ -15,6 +15,7 @@ use App\Services\ChatService;
 use App\Services\OfferService;
 use App\Services\OrderService;
 use App\Services\NotificationService;
+use App\Services\PortfolioService;
 use App\Services\ProfileService;
 use App\Services\LeaderboardService;
 use App\Services\PaymentService;
@@ -343,7 +344,7 @@ $mediaService = new MediaService($database, [
     'max_upload_bytes' => 10485760,
 ]);
 
-$createPrivateMedia = static function (int $ownerId, string $suffix) use ($database, $storage, $testStorageRoot): int {
+$createPrivateMedia = static function (int $ownerId, string $suffix, string $purpose = 'general') use ($database, $storage, $testStorageRoot): int {
     $datePath = gmdate('Y/m/d');
     $objectKey = $datePath . '/' . bin2hex(random_bytes(24)) . '.pdf';
     $directory = $testStorageRoot . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $datePath);
@@ -361,22 +362,23 @@ $createPrivateMedia = static function (int $ownerId, string $suffix) use ($datab
     $statement = $database->prepare(
         'INSERT INTO media_files
          (owner_id, storage_disk, object_key, original_name, mime_type, extension,
-          size_bytes, visibility, scan_status)
+          size_bytes, visibility, purpose, scan_status)
          VALUES (:owner_id, \'local_private\', :object_key, :original_name,
-                 \'application/pdf\', \'pdf\', :size_bytes, \'private\', \'clean\')'
+                 \'application/pdf\', \'pdf\', :size_bytes, \'private\', :purpose, \'clean\')'
     );
     $statement->execute([
         'owner_id' => $ownerId,
         'object_key' => $objectKey,
         'original_name' => $suffix . '.pdf',
         'size_bytes' => strlen($pdfContent),
+        'purpose' => $purpose,
     ]);
 
     return (int) $database->lastInsertId();
 };
 
 $chat = new ChatService($database);
-$chatAttachmentId = $createPrivateMedia($employer['id'], 'chat-attachment');
+$chatAttachmentId = $createPrivateMedia($employer['id'], 'chat-attachment', 'chat');
 $sentMessage = $chat->sendText($employer['id'], $conversationId, 'Integration test message.');
 $sentAttachmentMessage = $chat->sendText($employer['id'], $conversationId, '', [$chatAttachmentId]);
 $assert($sentMessage['id'] > 0, 'Conversation participant must be able to send a text message.');
@@ -399,10 +401,68 @@ $chatDownload = $mediaService->getDownload($editorOne['id'], $chatAttachmentId);
 $assert(is_file($chatDownload['path']), 'Conversation participant must be able to download chat attachment.');
 $chat->markRead($editorOne['id'], $conversationId);
 
-$deliveryMediaId = $createPrivateMedia($editorOne['id'], 'delivery');
-$receiptOneMediaId = $createPrivateMedia($employer['id'], 'receipt-one');
-$receiptTwoMediaId = $createPrivateMedia($employer['id'], 'receipt-two');
+$deliveryMediaId = $createPrivateMedia($editorOne['id'], 'delivery', 'delivery');
+$receiptOneMediaId = $createPrivateMedia($employer['id'], 'receipt-one', 'payment_receipt');
+$receiptTwoMediaId = $createPrivateMedia($employer['id'], 'receipt-two', 'payment_receipt');
 $pendingMediaId = $createPrivateMedia($employer['id'], 'pending-file');
+$portfolioMediaOne = $createPrivateMedia($editorOne['id'], 'portfolio-one', 'portfolio');
+$portfolioMediaTwo = $createPrivateMedia($editorOne['id'], 'portfolio-two', 'portfolio');
+$portfolioMediaThree = $createPrivateMedia($editorOne['id'], 'portfolio-three', 'portfolio');
+
+$database->prepare(
+    'UPDATE media_files SET mime_type = \'image/png\', extension = \'png\' WHERE id IN (?, ?, ?)'
+)->execute([$portfolioMediaOne, $portfolioMediaTwo, $portfolioMediaThree]);
+
+foreach ([$portfolioMediaOne, $portfolioMediaTwo, $portfolioMediaThree] as $mediaId) {
+    $row = $database->prepare('SELECT object_key FROM media_files WHERE id = :id');
+    $row->execute(['id' => $mediaId]);
+    $objectKey = (string) $row->fetchColumn();
+    $filePath = $storage->pathForKey($objectKey);
+    file_put_contents($filePath, "\\x89PNG\\r\\n\\x1a\\n");
+}
+
+$portfolioService = new PortfolioService($database);
+$portfolioItemOne = $portfolioService->create($editorOne['id'], [
+    'title' => 'Integration portfolio item one',
+    'description' => 'Public sample work for automated integration tests.',
+    'visibility' => 'public',
+    'media_file_ids' => [$portfolioMediaOne],
+]);
+$portfolioItemTwo = $portfolioService->create($editorOne['id'], [
+    'title' => 'Integration portfolio item two',
+    'description' => 'Second public sample work for academy eligibility.',
+    'visibility' => 'public',
+    'media_file_ids' => [$portfolioMediaTwo],
+]);
+$portfolioItemThree = $portfolioService->create($editorOne['id'], [
+    'title' => 'Integration portfolio item three',
+    'description' => 'Third public sample work for academy eligibility.',
+    'visibility' => 'public',
+    'media_file_ids' => [$portfolioMediaThree],
+]);
+$assert($portfolioItemOne['visibility'] === 'public', 'Public portfolio item must be created.');
+$publicPortfolio = $portfolioService->publicForEditor($editorOne['id']);
+$assert(count($publicPortfolio) === 3, 'Public portfolio list must include only published items.');
+$assert($publicPortfolio[0]['media'][0]['visibility'] === 'public', 'Published portfolio media must become public.');
+
+$publicPortfolioImage = $mediaService->getPublicImage($portfolioMediaOne);
+$assert(is_file($publicPortfolioImage['path']), 'Public portfolio image endpoint must resolve a public image.');
+
+$expectHttp(
+    static fn () => $mediaService->getPublicImage($chatAttachmentId),
+    404,
+    'Chat attachments must never be exposed through the public portfolio image endpoint.'
+);
+
+$expectHttp(
+    static fn () => $portfolioService->create($editorOne['id'], [
+        'title' => 'Invalid reused private media',
+        'visibility' => 'public',
+        'media_file_ids' => [$chatAttachmentId],
+    ]),
+    422,
+    'Chat media must not be reused as public portfolio content.'
+);
 
 $database->prepare('UPDATE media_files SET scan_status = \'pending\' WHERE id = :id')
     ->execute(['id' => $pendingMediaId]);
