@@ -9,6 +9,13 @@ on:
 jobs:
   quality:
     runs-on: ubuntu-latest
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_DATABASE: editors_community
+      DB_USERNAME: root
+      DB_PASSWORD: root
+      APP_KEY: 'ci-only-test-key-do-not-use-in-production-2026'
     services:
       mysql:
         image: mysql:8.0
@@ -51,3 +58,6 @@ jobs:
 
       - name: Run smoke tests
         run: composer test
+
+      - name: Run MySQL integration tests
+        run: composer test:integration
