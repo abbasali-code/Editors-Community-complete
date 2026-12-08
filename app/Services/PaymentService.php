@@ -15,6 +15,31 @@ final class PaymentService
     }
 
     /**
+     * @return list<array<string, mixed>>
+     */
+    public function pendingForReview(int $limit = 40): array
+    {
+        $limit = max(1, min($limit, 100));
+        $statement = $this->database->prepare(
+            'SELECT pr.id, pr.project_id, p.public_code AS project_code, o.title AS order_title,
+                    pr.payer_id, u.display_name AS payer_name, pr.payment_type,
+                    pr.amount, pr.currency, pr.status, pr.submitted_at, mf.original_name AS receipt_name
+             FROM payment_records AS pr
+             INNER JOIN projects AS p ON p.id = pr.project_id
+             INNER JOIN orders AS o ON o.id = p.order_id
+             INNER JOIN users AS u ON u.id = pr.payer_id
+             LEFT JOIN media_files AS mf ON mf.id = pr.receipt_media_id
+             WHERE pr.status = \'submitted\'
+             ORDER BY pr.submitted_at ASC, pr.id ASC
+             LIMIT :limit'
+        );
+        $statement->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $statement->execute();
+
+        return $statement->fetchAll();
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function submitManualReceipt(
