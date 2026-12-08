@@ -49,7 +49,7 @@ State-changing requests must include the current `X-CSRF-Token` obtained from `G
 | POST | `/api/v1/offers/reject` | Employer rejects one pending offer |
 | GET | `/api/v1/conversations` | List conversations for the authenticated participant |
 | GET | `/api/v1/messages?conversation_id={id}` | List messages for a conversation participant |
-| POST | `/api/v1/messages` | Send a text message to a conversation |
+| POST | `/api/v1/messages` | Send a text message or attach up to five previously reviewed files to a conversation |
 | POST | `/api/v1/messages/read` | Mark a conversation as read |
 | GET | `/api/v1/projects/mine` | List projects for the authenticated user |
 | POST | `/api/v1/projects/start` | Assigned editor starts work |
@@ -63,8 +63,9 @@ State-changing requests must include the current `X-CSRF-Token` obtained from `G
 | GET | `/api/v1/notifications` | List notifications for the current user |
 | POST | `/api/v1/notifications/read` | Mark one owned notification as read |
 | POST | `/api/v1/notifications/read-all` | Mark all current-user notifications as read |
-| POST | `/api/v1/media/upload` | Multipart private-file upload; field name is `file` |
-| GET | `/api/v1/media/download?id={id}` | Download a file after ownership, participant and delivery-state checks |
+| POST | `/api/v1/media/upload` | Multipart private-file upload; field name is `file`; uploads start quarantined |
+| GET | `/api/v1/media/download?id={id}` | Download a clean file after ownership, participant and delivery-state checks |
+| POST | `/api/v1/admin/media/review` | Admin marks a pending file clean or blocked after an external safety scan |
 
 The implemented endpoints form the first account and order-workflow slice. Other modules are still planned.
 
