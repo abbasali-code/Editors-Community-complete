@@ -24,21 +24,24 @@
 
 ## وضعیت پروژه
 
-این مخزن از صفر ساخته می‌شود. اولین commit صرفاً آغاز مستندات معماری است؛ تا آماده‌شدن پیاده‌سازی و آزمون‌های استقرار، این پروژه را نسخهٔ عملیاتی یا آمادهٔ انتشار تلقی نکنید.
+هستهٔ PHP/MySQL، APIهای اصلی و رابط اولیهٔ متصل به API برای پنل ادیتور، کارفرما و مدیر در مخزن پیاده‌سازی شده‌اند. این نسخه هنوز **آمادهٔ انتشار عمومی یا استفادهٔ عملیاتی نیست**؛ آزمون CI، بازبینی امنیتی و نصب آزمایشی روی هاست مقصد باید با موفقیت انجام شوند.
 
 ## نقشهٔ راه
 
-- [ ] معماری سیستم و مدل داده
-- [ ] ساختار امن PHP و API
-- [ ] مدیریت حساب و نقش‌ها
-- [ ] پروفایل ادیتور و کارفرما
-- [ ] سفارش‌ها، پیشنهادها و پروژه‌ها
-- [ ] چت و فایل‌های خصوصی
-- [ ] پرداخت دستی، رسید و تحویل امن
-- [ ] نمونه‌کارها و آکادمی
-- [ ] پنل مدیریت و گزارش‌ها
-- [ ] تحلیل داده و داشبورد
-- [ ] آزمون‌های امنیتی، عملکردی و استقرار cPanel
+- [x] معماری سیستم، مدل داده و ساختار امن PHP/API
+- [x] ثبت‌نام، ورود، نشست، نقش‌ها و کنترل دسترسی سمت سرور
+- [x] پروفایل ادیتور و کارفرما و مدیریت تخصص‌ها
+- [x] ثبت سفارش، پیشنهاد قیمت/زمان، پذیرش و رد پیشنهاد و لغو سفارش باز
+- [x] پروژه‌ها، گفت‌وگوهای پروژه و اعلان‌ها
+- [x] رابط اولیهٔ پنل‌های ادیتور، کارفرما و مدیر
+- [x] رابط چت، بارگذاری پیوست و کنترل دسترسی فایل خصوصی
+- [x] گردش‌کار رسید دستی، بررسی مدیر و قفل/آزادسازی فایل تحویل
+- [x] گزارش‌های آماری حداقلی و صف بررسی مدیر
+- [ ] نمونه‌کارها و آکادمی در رابط نهایی
+- [ ] ذخیره‌سازی روی هاست دانلود از طریق FTP
+- [ ] نصب اولیه و ساخت مدیر از طریق cPanel بدون PHP CLI
+- [ ] اسکن خودکار بدافزار و درگاه واقعی SEP/بانک سامان
+- [ ] آزمون مرورگری End-to-End و تأیید استقرار روی هاست مقصد
 
 ## راه‌اندازی محلی
 
@@ -67,12 +70,22 @@ Implemented in this repository:
 - Portfolio management, profession leaderboards and privacy-conscious analytics.
 - CLI-only first administrator bootstrap.
 
-Not yet complete:
-- Full production frontend for all user roles.
-- Academy course/application workflow.
-- External download-host/SFTP storage adapter.
-- Automated antivirus integration (uploads remain quarantined until reviewed).
-- SEP/Bank Saman live payment gateway.
-- End-to-end browser tests and deployment verification on the target cPanel account.
+Frontend milestone completed in this repository:
+- Initial Persian RTL dashboards for editor, employer and administrator, connected to the existing JSON API.
+- Employer order creation, offer review, safe cancellation, project status and manual payment receipt workflow.
+- Editor profession-matched orders, offer submission and project delivery workflow.
+- Project chat, attachments, notifications and owner-scoped private-media listing.
+- Admin review queues for employer applications, manual receipts and quarantined uploads.
+- JavaScript syntax validation is included in CI.
+
+Still pending:
+- Final UI for academy and remaining portfolio workflows.
+- External download-host storage adapter. The provider confirmed ordinary FTP is available but FTPS is not. FTP credentials and private files must not be sent over an unencrypted connection without a separately approved risk decision.
+- cPanel first-admin bootstrap and installation flow without PHP CLI/Composer CLI.
+- Automated antivirus scanning (the current manual review queue is not an antivirus).
+- Live SEP/Bank Saman payment gateway (the current payment process is manual receipt review).
+- Browser End-to-End tests and deployment verification on the target cPanel account.
+
+The two host-dependent items intentionally remain out of this milestone: remote FTP storage and cPanel no-CLI installation/bootstrap.
 
 The MySQL schema and APIs are versioned in this repository. Do not treat this implementation as production-ready until the remaining items and target-host checks are complete.
