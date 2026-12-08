@@ -108,5 +108,6 @@ return static function (Router $router): void {
     $router->post('/api/v1/notifications/read-all', static fn (Request $request): Response => $notificationController()->markAllRead($request));
 
     $router->post('/api/v1/media/upload', static fn (Request $request): Response => $mediaController()->upload($request));
+    $router->post('/api/v1/admin/media/review', static fn (Request $request): Response => $mediaController()->review($request));
     $router->get('/api/v1/media/download', static fn (Request $request): Response => $mediaController()->download($request));
 };
