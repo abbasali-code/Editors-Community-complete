@@ -90,7 +90,7 @@ final class MediaService
             throw new HttpException(404, 'media_not_found', 'فایل پیدا نشد.');
         }
 
-        if (!in_array($media['scan_status'], ['clean', 'not_required'], true)) {
+        if (!in_array($media['scan_status'], ['clean'], true)) {
             throw new HttpException(423, 'media_not_ready', 'این فایل تا پایان بررسی در دسترس نیست.');
         }
 
@@ -126,6 +126,85 @@ final class MediaService
             'mime_type' => (string) $media['mime_type'],
             'size_bytes' => (int) $media['size_bytes'],
         ];
+    }
+
+    /**
+     * Records the result of a file safety review. The caller must be an authenticated admin.
+     *
+     * @return array{id:int,scan_status:string}
+     */
+    public function reviewScanStatus(int $adminId, int $mediaId, string $result, ?string $note = null): array
+    {
+        if (!in_array($result, ['clean', 'blocked'], true)) {
+            throw new HttpException(422, 'validation_error', 'نتیجهٔ بررسی فایل معتبر نیست.');
+        }
+
+        $note = $note === null ? null : trim($note);
+        if ($note !== null && mb_strlen($note) > 1000) {
+            throw new HttpException(422, 'validation_error', 'توضیح بررسی بیش از حد طولانی است.');
+        }
+
+        try {
+            $this->database->beginTransaction();
+
+            $query = $this->database->prepare(
+                'SELECT id, owner_id, scan_status
+                 FROM media_files
+                 WHERE id = :id AND deleted_at IS NULL
+                 FOR UPDATE'
+            );
+            $query->execute(['id' => $mediaId]);
+            $media = $query->fetch();
+
+            if (!is_array($media)) {
+                throw new HttpException(404, 'media_not_found', 'فایل پیدا نشد.');
+            }
+            if ($media['scan_status'] !== 'pending') {
+                throw new HttpException(409, 'media_already_reviewed', 'وضعیت بررسی این فایل قبلاً تعیین شده است.');
+            }
+
+            $this->database->prepare(
+                'UPDATE media_files SET scan_status = :scan_status WHERE id = :id'
+            )->execute([
+                'scan_status' => $result,
+                'id' => $mediaId,
+            ]);
+
+            $this->database->prepare(
+                'INSERT INTO admin_audit_logs (admin_id, action, target_type, target_id, details)
+                 VALUES (:admin_id, :action, \'media_file\', :target_id, :details)'
+            )->execute([
+                'admin_id' => $adminId,
+                'action' => 'media_scan_' . $result,
+                'target_id' => $mediaId,
+                'details' => json_encode(['note' => $note], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            ]);
+
+            $this->database->prepare(
+                'INSERT INTO notifications (user_id, type, title, body, resource_type, resource_id)
+                 VALUES (:user_id, :type, :title, :body, \'media\', :resource_id)'
+            )->execute([
+                'user_id' => (int) $media['owner_id'],
+                'type' => 'media_' . $result,
+                'title' => $result === 'clean' ? 'فایل تأیید شد' : 'فایل تأیید نشد',
+                'body' => $result === 'clean'
+                    ? 'فایل پس از بررسی برای استفاده در سامانه فعال شد.'
+                    : 'فایل پس از بررسی قابل استفاده نیست.',
+                'resource_id' => $mediaId,
+            ]);
+
+            $this->database->commit();
+
+            return [
+                'id' => $mediaId,
+                'scan_status' => $result,
+            ];
+        } catch (\\Throwable $exception) {
+            if ($this->database->inTransaction()) {
+                $this->database->rollBack();
+            }
+            throw $exception;
+        }
     }
 
     private function hasLinkedAccess(int $userId, int $mediaId): bool
