@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\HttpException;
+use App\Support\Decimal;
 use PDO;
 
 final class PaymentService
@@ -24,7 +25,7 @@ final class PaymentService
         string $paymentType = 'final'
     ): array {
         $amount = $this->normalizeMoney($amount);
-        if ((float) $amount <= 0) {
+        if (Decimal::compare($amount, '0') <= 0) {
             throw new HttpException(422, 'validation_error', 'مبلغ پرداخت باید بیشتر از صفر باشد.', [
                 'amount' => 'must_be_positive',
             ]);
@@ -90,14 +91,20 @@ final class PaymentService
             ]);
             $paymentId = (int) $this->database->lastInsertId();
 
-            $this->database->prepare(
+            $admins = $this->database->query(
+                "SELECT id FROM users WHERE role = 'admin' AND status = 'active' AND deleted_at IS NULL"
+            )->fetchAll(PDO::FETCH_COLUMN);
+            $notifyAdmin = $this->database->prepare(
                 'INSERT INTO notifications (user_id, type, title, body, resource_type, resource_id)
-                 VALUES (:user_id, \'payment_submitted\', \'رسید پرداخت ثبت شد\',
-                         \'رسید پرداخت شما برای بررسی ثبت شد.\', \'payment\', :resource_id)'
-            )->execute([
-                'user_id' => $employerId,
-                'resource_id' => $paymentId,
-            ]);
+                 VALUES (:user_id, \'payment_submitted\', \'رسید جدید برای بررسی\',
+                         \'یک رسید پرداخت جدید در انتظار بررسی است.\', \'payment\', :resource_id)'
+            );
+            foreach ($admins as $adminId) {
+                $notifyAdmin->execute([
+                    'user_id' => (int) $adminId,
+                    'resource_id' => $paymentId,
+                ]);
+            }
 
             $this->database->commit();
 
@@ -140,19 +147,43 @@ final class PaymentService
         try {
             $this->database->beginTransaction();
 
+            $referenceQuery = $this->database->prepare(
+                'SELECT project_id FROM payment_records WHERE id = :payment_id'
+            );
+            $referenceQuery->execute(['payment_id' => $paymentId]);
+            $projectId = $referenceQuery->fetchColumn();
+            if ($projectId === false) {
+                throw new HttpException(404, 'payment_not_found', 'رکورد پرداخت پیدا نشد.');
+            }
+
+            // Serialize receipt reviews per project so concurrent approvals cannot miss each other.
+            $projectQuery = $this->database->prepare(
+                'SELECT id, employer_id, editor_id, agreed_price
+                 FROM projects WHERE id = :project_id FOR UPDATE'
+            );
+            $projectQuery->execute(['project_id' => (int) $projectId]);
+            $project = $projectQuery->fetch();
+            if (!is_array($project)) {
+                throw new HttpException(404, 'project_not_found', 'پروژهٔ مربوط به رسید پیدا نشد.');
+            }
+
             $paymentQuery = $this->database->prepare(
-                'SELECT pr.id, pr.project_id, pr.payer_id, pr.amount, pr.status,
-                        p.employer_id, p.editor_id, p.agreed_price
-                 FROM payment_records AS pr
-                 INNER JOIN projects AS p ON p.id = pr.project_id
-                 WHERE pr.id = :payment_id
+                'SELECT id, project_id, payer_id, amount, status
+                 FROM payment_records
+                 WHERE id = :payment_id AND project_id = :project_id
                  FOR UPDATE'
             );
-            $paymentQuery->execute(['payment_id' => $paymentId]);
+            $paymentQuery->execute([
+                'payment_id' => $paymentId,
+                'project_id' => (int) $projectId,
+            ]);
             $payment = $paymentQuery->fetch();
 
             if (!is_array($payment)) {
                 throw new HttpException(404, 'payment_not_found', 'رکورد پرداخت پیدا نشد.');
+            }
+            if ((int) $payment['payer_id'] !== (int) $project['employer_id']) {
+                throw new HttpException(409, 'payment_owner_mismatch', 'مالک رسید با کارفرمای پروژه مطابقت ندارد.');
             }
             if ($payment['status'] !== 'submitted') {
                 throw new HttpException(409, 'payment_already_reviewed', 'این رسید قبلاً بررسی شده است.');
@@ -175,14 +206,10 @@ final class PaymentService
                  FROM payment_records
                  WHERE project_id = :project_id AND status = \'approved\''
             );
-            $sumQuery->execute(['project_id' => (int) $payment['project_id']]);
+            $sumQuery->execute(['project_id' => (int) $projectId]);
             $approvedTotal = (string) $sumQuery->fetchColumn();
 
-            $isFullyPaid = bccomp(
-                number_format((float) $approvedTotal, 2, '.', ''),
-                number_format((float) $payment['agreed_price'], 2, '.', ''),
-                2
-            ) >= 0;
+            $isFullyPaid = Decimal::compare($approvedTotal, (string) $project['agreed_price']) >= 0;
 
             if ($decision === 'approved' && $isFullyPaid) {
                 $this->database->prepare(
@@ -197,7 +224,7 @@ final class PaymentService
                 'INSERT INTO project_events (project_id, actor_id, event_type, note)
                  VALUES (:project_id, :actor_id, :event_type, :note)'
             )->execute([
-                'project_id' => (int) $payment['project_id'],
+                'project_id' => (int) $projectId,
                 'actor_id' => $adminId,
                 'event_type' => $event,
                 'note' => $note,
@@ -216,7 +243,7 @@ final class PaymentService
                 'type' => $event,
                 'title' => $notifyTitle,
                 'body' => $notifyBody,
-                'resource_id' => (int) $payment['project_id'],
+                'resource_id' => (int) $projectId,
             ]);
 
             $this->database->commit();
