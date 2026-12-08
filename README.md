@@ -44,9 +44,10 @@
 
 1. از `.env.example` یک فایل `.env` بسازید.
 2. مقدار `APP_KEY` را با اجرای `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"` تولید کنید.
-3. دیتابیس MySQL خالی بسازید و `database/schema.sql` را روی آن اجرا کنید.
-4. اطلاعات دیتابیس را فقط در فایل `.env` قرار دهید.
-5. برای اجرای محلی از PHP built-in server با DocumentRoot پوشهٔ `public` استفاده کنید.
+3. در هاست واقعی حتماً `SESSION_SECURE=true` باشد؛ مقدار نمونهٔ false فقط برای توسعهٔ HTTP محلی است.
+4. دیتابیس MySQL خالی بسازید و `database/schema.sql` را روی آن اجرا کنید.
+5. اطلاعات دیتابیس را فقط در فایل `.env` قرار دهید.
+6. برای اجرای محلی از PHP built-in server با DocumentRoot پوشهٔ `public` استفاده کنید.
 
 ## استقرار
 
