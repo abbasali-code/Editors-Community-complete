@@ -6,6 +6,7 @@ use App\Controllers\AdminController;
 use App\Controllers\AnalyticsController;
 use App\Controllers\ChatController;
 use App\Controllers\PaymentController;
+use App\Controllers\MediaController;
 use App\Controllers\NotificationController;
 use App\Controllers\ProjectController;
 use App\Controllers\AuthController;
@@ -57,6 +58,9 @@ return static function (Router $router): void {
     $notificationController = static function () use ($databaseConnection): NotificationController {
         return new NotificationController($databaseConnection());
     };
+    $mediaController = static function () use ($databaseConnection): MediaController {
+        return new MediaController($databaseConnection());
+    };
 
     $authController = static function (): AuthController {
         $databaseConfig = require dirname(__DIR__) . '/config/database.php';
@@ -102,4 +106,7 @@ return static function (Router $router): void {
     $router->get('/api/v1/notifications', static fn (Request $request): Response => $notificationController()->index($request));
     $router->post('/api/v1/notifications/read', static fn (Request $request): Response => $notificationController()->markRead($request));
     $router->post('/api/v1/notifications/read-all', static fn (Request $request): Response => $notificationController()->markAllRead($request));
+
+    $router->post('/api/v1/media/upload', static fn (Request $request): Response => $mediaController()->upload($request));
+    $router->get('/api/v1/media/download', static fn (Request $request): Response => $mediaController()->download($request));
 };
