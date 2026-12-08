@@ -41,12 +41,17 @@ final class Request
             $headers['content-type'] = (string) $_SERVER['CONTENT_TYPE'];
         }
 
+        $contentType = strtolower($headers['content-type'] ?? '');
+        $rawBody = str_starts_with($contentType, 'multipart/form-data')
+            ? ''
+            : (string) file_get_contents('php://input');
+
         return new self(
             $method,
             $path,
             $_GET,
             $headers,
-            (string) file_get_contents('php://input')
+            $rawBody
         );
     }
 
