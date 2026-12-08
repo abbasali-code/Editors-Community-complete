@@ -87,15 +87,15 @@ final class Request
         }
 
         try {
-            $decoded = json_decode($this->rawBody, true, 512, JSON_THROW_ON_ERROR);
+            $decoded = json_decode($this->rawBody, false, 512, JSON_THROW_ON_ERROR);
         } catch (\JsonException) {
             throw new HttpException(400, 'invalid_json', 'بدنهٔ درخواست معتبر نیست.');
         }
 
-        if (!is_array($decoded)) {
+        if (!$decoded instanceof \\stdClass) {
             throw new HttpException(400, 'invalid_json_shape', 'ساختار JSON باید یک شیء باشد.');
         }
 
-        return $decoded;
+        return get_object_vars($decoded);
     }
 }
