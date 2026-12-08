@@ -15,6 +15,8 @@ use App\Services\ChatService;
 use App\Services\OfferService;
 use App\Services\OrderService;
 use App\Services\NotificationService;
+use App\Services\ProfileService;
+use App\Services\LeaderboardService;
 use App\Services\PaymentService;
 use App\Services\ProjectService;
 use App\Services\MediaService;
@@ -103,6 +105,46 @@ $employer = $auth->register([
     'contact_value' => 'integration-' . $unique . '@example.invalid',
     'description' => 'Integration test account; no real contact details.',
 ]);
+
+$profiles = new ProfileService($database);
+$initialEditorProfile = $profiles->show($editorOne['id']);
+$assert($initialEditorProfile['user']['role'] === 'editor', 'Profile service must return the current editor account.');
+
+$updatedEditorProfile = $profiles->update($editorOne['id'], [
+    'display_name' => 'Updated Integration Editor',
+    'bio' => 'A test profile biography.',
+    'city' => 'Natanz',
+    'is_available' => false,
+]);
+$assert($updatedEditorProfile['user']['display_name'] === 'Updated Integration Editor', 'Editor must be able to update their own display name.');
+$assert($updatedEditorProfile['profile']['is_available'] === 0, 'Editor availability should be updated.');
+$assert($updatedEditorProfile['profile']['city'] === 'Natanz', 'Editor city should be updated.');
+
+$professionRows = $database->query(
+    'SELECT id FROM professions WHERE is_active = 1 ORDER BY id ASC LIMIT 5'
+)->fetchAll(PDO::FETCH_COLUMN);
+$professionRows = array_map('intval', $professionRows);
+$assert(count($professionRows) === 5, 'At least five active professions must be seeded.');
+
+$selectedProfessions = $profiles->updateProfessions($editorOne['id'], [$thumbnailId, $uiUxId]);
+$assert(count($selectedProfessions) === 2, 'Editor can save up to four selected professions.');
+
+$expectHttp(
+    static fn () => $profiles->updateProfessions($editorOne['id'], $professionRows),
+    422,
+    'Editor profession selection must reject more than four professions.'
+);
+
+$leaderboards = new LeaderboardService($database);
+$thumbnailLeaderboard = $leaderboards->topEditors('thumbnail');
+$assert(count($thumbnailLeaderboard['editors']) >= 2, 'Profession leaderboard must include matching active editors.');
+$assert(count($thumbnailLeaderboard['editors']) <= 10, 'Profession leaderboard must be limited to ten editors.');
+
+$expectHttp(
+    static fn () => $leaderboards->topEditors('non-existent-profession'),
+    404,
+    'Leaderboard must reject unknown profession slugs.'
+);
 
 $assert($employer['status'] === 'pending', 'Employer account must remain pending until admin approval.');
 
