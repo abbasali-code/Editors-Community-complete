@@ -47,6 +47,9 @@ jobs:
       - name: Lint PHP files
         run: composer lint
 
+      - name: Check frontend JavaScript syntax
+        run: node --check public/assets/js/app.js
+
       - name: Import MySQL schema
         run: mysql --host=127.0.0.1 --port=3306 --user=root --password=root editors_community < database/schema.sql
 
