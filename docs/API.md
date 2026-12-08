@@ -35,6 +35,7 @@ State-changing requests must include the current `X-CSRF-Token` obtained from `G
 | GET | `/api/v1/health` | Liveness check |
 | GET | `/api/v1/session` | Session state and CSRF token |
 | GET | `/api/v1/professions` | Active profession catalog and editor selection limit |
+| GET | `/api/v1/leaderboards?profession={slug}` | Top 10 active editors for a profession |
 | POST | `/api/v1/session/logout` | Destroy current session |
 | POST | `/api/v1/auth/register` | Register editor or submit employer application |
 | POST | `/api/v1/auth/login` | Sign in with username/email and password |
