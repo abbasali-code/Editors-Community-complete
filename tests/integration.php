@@ -360,6 +360,23 @@ $chat->markRead($editorOne['id'], $conversationId);
 $deliveryMediaId = $createPrivateMedia($editorOne['id'], 'delivery');
 $receiptOneMediaId = $createPrivateMedia($employer['id'], 'receipt-one');
 $receiptTwoMediaId = $createPrivateMedia($employer['id'], 'receipt-two');
+$pendingMediaId = $createPrivateMedia($employer['id'], 'pending-file');
+
+$database->prepare('UPDATE media_files SET scan_status = \'pending\' WHERE id = :id')
+    ->execute(['id' => $pendingMediaId]);
+
+$expectHttp(
+    static fn () => $mediaService->getDownload($employer['id'], $pendingMediaId),
+    423,
+    'Unreviewed uploads must remain quarantined.'
+);
+
+$scanReview = $mediaService->reviewScanStatus($adminId, $pendingMediaId, 'clean', 'Reviewed in integration test.');
+$assert($scanReview['scan_status'] === 'clean', 'Admin file review must mark a pending file as clean.');
+$assert(
+    is_file($mediaService->getDownload($employer['id'], $pendingMediaId)['path']),
+    'Reviewed clean files must become downloadable by their owner.'
+);
 
 $projects = new ProjectService($database);
 $payments = new PaymentService($database);
