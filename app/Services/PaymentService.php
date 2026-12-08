@@ -191,7 +191,7 @@ final class PaymentService
             $sumQuery->execute(['project_id' => (int) $projectId]);
             $approvedTotal = (string) $sumQuery->fetchColumn();
 
-            $isFullyPaid = Decimal::compare($approvedTotal, (string) $project['agreed_price']) >= 0;
+            $isFullyPaid = Decimal::compare($approvedTotal, (string) $payment['agreed_price']) >= 0;
 
             if ($decision === 'approved' && $isFullyPaid) {
                 $this->database->prepare(
@@ -221,7 +221,7 @@ final class PaymentService
                 'INSERT INTO notifications (user_id, type, title, body, resource_type, resource_id)
                  VALUES (:user_id, :type, :title, :body, \'project\', :resource_id)'
             );
-            foreach ([(int) $payment['payer_id'], (int) $project['editor_id']] as $recipientId) {
+            foreach ([(int) $payment['payer_id'], (int) $payment['editor_id']] as $recipientId) {
                 $notify->execute([
                     'user_id' => $recipientId,
                     'type' => $event,
