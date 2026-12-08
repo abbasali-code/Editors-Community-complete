@@ -21,6 +21,11 @@ final class ChatService
         $limit = max(1, min($limit, 50));
         $statement = $this->database->prepare(
             'SELECT c.id, c.order_id, c.project_id, c.updated_at,
+                    (SELECT u2.display_name
+                     FROM conversation_participants AS cp2
+                     INNER JOIN users AS u2 ON u2.id = cp2.user_id
+                     WHERE cp2.conversation_id = c.id AND cp2.user_id <> :other_user_id
+                     LIMIT 1) AS other_party_name,
                     (SELECT COUNT(*) FROM messages AS m
                      WHERE m.conversation_id = c.id AND m.deleted_at IS NULL) AS message_count,
                     (SELECT m.body FROM messages AS m
@@ -33,6 +38,7 @@ final class ChatService
              LIMIT :limit'
         );
         $statement->bindValue(':user_id', $userId, PDO::PARAM_INT);
+        $statement->bindValue(':other_user_id', $userId, PDO::PARAM_INT);
         $statement->bindValue(':limit', $limit, PDO::PARAM_INT);
         $statement->execute();
 
