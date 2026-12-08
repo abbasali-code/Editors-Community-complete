@@ -204,7 +204,7 @@ final class OrderService
             )->execute(['order_id' => $orderId]);
 
             $this->database->commit();
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             if ($this->database->inTransaction()) {
                 $this->database->rollBack();
             }
