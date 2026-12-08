@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\CoreEnv;
-use App\CoreHttpException;
+use App\Core\Env;
+use App\Core\HttpException;
 use PDO;
 use PDOException;
 use RuntimeException;
