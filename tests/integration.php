@@ -346,7 +346,17 @@ $mediaService = new MediaService($database, [
 
 $createPrivateMedia = static function (int $ownerId, string $suffix, string $purpose = 'general') use ($database, $storage, $testStorageRoot): int {
     $datePath = gmdate('Y/m/d');
-    $objectKey = $datePath . '/' . bin2hex(random_bytes(24)) . '.pdf';
+    $extension = $purpose === 'portfolio' ? 'png' : 'pdf';
+    $mimeType = $purpose === 'portfolio' ? 'image/png' : 'application/pdf';
+    $fileContent = $purpose === 'portfolio'
+        ? base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lJ8AAAAASUVORK5CYII=', true)
+        : "%PDF-1.4\n% Integration test private file\n%%EOF\n";
+
+    if (!is_string($fileContent)) {
+        throw new RuntimeException('Unable to build integration-test fixture file.');
+    }
+
+    $objectKey = $datePath . '/' . bin2hex(random_bytes(24)) . '.' . $extension;
     $directory = $testStorageRoot . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $datePath);
 
     if (!is_dir($directory) && !mkdir($directory, 0750, true) && !is_dir($directory)) {
@@ -354,8 +364,7 @@ $createPrivateMedia = static function (int $ownerId, string $suffix, string $pur
     }
 
     $path = $storage->pathForKey($objectKey);
-    $pdfContent = "%PDF-1.4\n% Integration test private file\n%%EOF\n";
-    if (file_put_contents($path, $pdfContent) === false) {
+    if (file_put_contents($path, $fileContent) === false) {
         throw new RuntimeException('Unable to create integration-test private file.');
     }
 
@@ -364,13 +373,15 @@ $createPrivateMedia = static function (int $ownerId, string $suffix, string $pur
          (owner_id, storage_disk, object_key, original_name, mime_type, extension,
           size_bytes, visibility, purpose, scan_status)
          VALUES (:owner_id, \'local_private\', :object_key, :original_name,
-                 \'application/pdf\', \'pdf\', :size_bytes, \'private\', :purpose, \'clean\')'
+                 :mime_type, :extension, :size_bytes, \'private\', :purpose, \'clean\')'
     );
     $statement->execute([
         'owner_id' => $ownerId,
         'object_key' => $objectKey,
         'original_name' => $suffix . '.pdf',
-        'size_bytes' => strlen($pdfContent),
+        'mime_type' => $mimeType,
+        'extension' => $extension,
+        'size_bytes' => strlen($fileContent),
         'purpose' => $purpose,
     ]);
 
@@ -408,18 +419,6 @@ $pendingMediaId = $createPrivateMedia($employer['id'], 'pending-file');
 $portfolioMediaOne = $createPrivateMedia($editorOne['id'], 'portfolio-one', 'portfolio');
 $portfolioMediaTwo = $createPrivateMedia($editorOne['id'], 'portfolio-two', 'portfolio');
 $portfolioMediaThree = $createPrivateMedia($editorOne['id'], 'portfolio-three', 'portfolio');
-
-$database->prepare(
-    'UPDATE media_files SET mime_type = \'image/png\', extension = \'png\' WHERE id IN (?, ?, ?)'
-)->execute([$portfolioMediaOne, $portfolioMediaTwo, $portfolioMediaThree]);
-
-foreach ([$portfolioMediaOne, $portfolioMediaTwo, $portfolioMediaThree] as $mediaId) {
-    $row = $database->prepare('SELECT object_key FROM media_files WHERE id = :id');
-    $row->execute(['id' => $mediaId]);
-    $objectKey = (string) $row->fetchColumn();
-    $filePath = $storage->pathForKey($objectKey);
-    file_put_contents($filePath, "\\x89PNG\\r\\n\\x1a\\n");
-}
 
 $portfolioService = new PortfolioService($database);
 $portfolioItemOne = $portfolioService->create($editorOne['id'], [
