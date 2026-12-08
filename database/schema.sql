@@ -75,7 +75,6 @@ CREATE TABLE employer_applications (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
     user_id BIGINT UNSIGNED NOT NULL,
     full_name VARCHAR(120) NOT NULL,
-    age SMALLINT UNSIGNED NULL,
     city VARCHAR(100) NOT NULL,
     contact_channel ENUM('phone','rubika','eitaa','telegram','email','other') NOT NULL,
     contact_value VARCHAR(190) NOT NULL,
