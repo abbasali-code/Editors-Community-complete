@@ -73,6 +73,37 @@ final class MediaService
     }
 
     /**
+     * @return list<array<string,mixed>>
+     */
+    public function mine(int $userId, ?string $purpose = null, int $limit = 50): array
+    {
+        $allowedPurposes = ['general', 'portfolio', 'chat', 'order_reference', 'payment_receipt', 'delivery'];
+        if ($purpose !== null && !in_array($purpose, $allowedPurposes, true)) {
+            throw new HttpException(422, 'invalid_media_purpose', 'نوع کاربرد فایل معتبر نیست.');
+        }
+
+        $limit = max(1, min($limit, 100));
+        $sql = 'SELECT id, original_name, mime_type, extension, size_bytes,
+                       purpose, scan_status, created_at
+                FROM media_files
+                WHERE owner_id = :owner_id AND deleted_at IS NULL';
+        if ($purpose !== null) {
+            $sql .= ' AND purpose = :purpose';
+        }
+        $sql .= ' ORDER BY created_at DESC, id DESC LIMIT :limit';
+
+        $statement = $this->database->prepare($sql);
+        $statement->bindValue(':owner_id', $userId, PDO::PARAM_INT);
+        if ($purpose !== null) {
+            $statement->bindValue(':purpose', $purpose);
+        }
+        $statement->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $statement->execute();
+
+        return $statement->fetchAll();
+    }
+
+    /**
      * Public portfolio media only. No session is needed; all other media stays private.
      *
      * @return array{path:string,mime_type:string,size_bytes:int}
