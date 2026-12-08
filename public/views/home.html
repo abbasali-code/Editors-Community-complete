@@ -3,31 +3,30 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#f7f9fc">
+  <meta name="description" content="انجمن ادیتوران طراحی؛ فضای همکاری کارفرمایان و متخصصان خلاق">
   <title>انجمن ادیتوران طراحی</title>
   <link rel="stylesheet" href="/assets/css/app.css">
   <script src="/assets/js/app.js" defer></script>
 </head>
 <body>
-  <main class="shell">
-    <header class="topbar">
-      <span class="brand-mark" aria-hidden="true">EC</span>
-      <span class="brand-name">انجمن ادیتوران طراحی</span>
-      <span class="api-state" id="apiState" role="status">در حال بررسی اتصال…</span>
-    </header>
-    <section class="hero">
-      <p class="eyebrow">EDITORS COMMUNITY</p>
-      <h1>فضایی برای همکاری خلاقانه</h1>
-      <p class="lead">زیرساخت نسخهٔ جدید انجمن در حال آماده‌سازی است.</p>
-      <div class="status-card">
-        <span class="status-dot" aria-hidden="true"></span>
-        <div>
-          <strong>هستهٔ سامانه راه‌اندازی شده است</strong>
-          <p>این صفحه فقط پوستهٔ اولیه است؛ امکانات حساب، سفارش و چت در مراحل بعدی اضافه می‌شوند.</p>
-        </div>
+  <div class="site-shell">
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="صفحه اصلی انجمن">
+        <span class="brand-mark">EC</span>
+        <span class="brand-copy"><strong>انجمن ادیتوران طراحی</strong><small>فضای همکاری خلاقانه</small></span>
+      </a>
+      <div class="header-tools">
+        <span class="api-state" id="apiState" role="status">در حال اتصال…</span>
+        <span class="user-chip" id="userChip" hidden></span>
+        <button class="button button-quiet button-small" id="logoutButton" type="button" hidden>خروج از حساب</button>
       </div>
-    </section>
-    <footer>Editors Community · نسخهٔ توسعه</footer>
-  </main>
+    </header>
+    <main id="app" class="app-root" aria-live="polite">
+      <div class="initial-loading"><span class="loading-mark"></span><p>در حال آماده‌سازی انجمن…</p></div>
+    </main>
+    <footer class="site-footer"><span>Editors Community</span><span>ساخته‌شده برای همکاری حرفه‌ای</span></footer>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
